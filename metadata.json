@@ -1,0 +1,6 @@
+{
+  "name": "শুভক্ষণ — Shubhokkhon • शुभक्षण",
+  "description": "Kolkata's single-banner Bengali wedding and auspicious event planner, unified hotel-style rate card, and booking platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
