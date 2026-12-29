@@ -8,9 +8,19 @@ import {
   XCircle,
 } from 'lucide-react';
 import { DEFAULT_SETTINGS, STORAGE_KEYS } from './config';
-import { DEMO_CATALOG, DEMO_MENU_ITEMS } from './data/demoData';
+import {
+  isDayMealCode,
+  isDayMealItem,
+} from './data/demoCatalog';
+import { convertDynamicFoodToMenuItems } from './data/demoCatalog';
+import { DEMO_CATALOG } from './data/demoData';
 import { BRAND_NAMES, UI_TEXT, getBrandTagline } from './i18n/translations';
-import { loadAppData, loadDynamicCatalog } from './services/api';
+import {
+  fetchLiveDynamicCatalog,
+  isLiveBackendConfigured,
+  loadAppData,
+  loadDynamicCatalog,
+} from './services/api';
 import type {
   AppSettings,
   Booking,
@@ -46,10 +56,12 @@ import { StaffPortalLogin } from './components/StaffPortalLogin';
 import { ExecutiveDashboard } from './components/ExecutiveDashboard';
 import { VendorPortal } from './components/VendorPortal';
 import { AdminPortal } from './components/AdminPortal';
+import { FreshSelectionSheet } from './components/FreshSelectionSheet';
 
 type AppRoute =
   | { name: 'home' }
   | { name: 'menu-card'; deptId?: string }
+  | { name: 'selection-sheet'; guestCount?: number }
   | { name: 'gallery'; category: CategoryKey }
   | { name: 'menu-builder'; editingCode?: string }
   | { name: 'shortlist' }
@@ -104,7 +116,10 @@ export default function App() {
   const [dynamicCatalog, setDynamicCatalog] = useState<DynamicCatalogState>(() =>
     loadDynamicCatalog()
   );
-  const [menuItems, setMenuItems] = useState<MenuItem[]>(DEMO_MENU_ITEMS);
+  const [catalogSource, setCatalogSource] = useState<'google_sheet' | 'local'>('local');
+  const [menuItems, setMenuItems] = useState<MenuItem[]>(() =>
+    convertDynamicFoodToMenuItems(loadDynamicCatalog())
+  );
   const [route, setRoute] = useState<AppRoute>({ name: 'home' });
 
   const [shortlist, setShortlist] = useState<ShortlistItem[]>(() => {
@@ -136,7 +151,7 @@ export default function App() {
     document.documentElement.lang = activeLang;
   }, [activeLang]);
 
-  // Load settings, catalog, and menu dishes
+  // Load settings, catalog, and menu dishes (+ live Master_Catalog merge preserving non-food depts)
   useEffect(() => {
     let mounted = true;
     loadAppData().then((res) => {
@@ -145,6 +160,18 @@ export default function App() {
       setCatalog(res.catalog);
       setMenuItems(res.menuItems);
     });
+    if (isLiveBackendConfigured()) {
+      const base = loadDynamicCatalog();
+      fetchLiveDynamicCatalog(base).then((live) => {
+        if (!mounted || !live.isLive) return;
+        setDynamicCatalog(live.catalog);
+        setMenuItems(convertDynamicFoodToMenuItems(live.catalog));
+        setCatalogSource('google_sheet');
+        if (live.settings) {
+          setSettings((prev) => ({ ...prev, ...live.settings }));
+        }
+      });
+    }
     return () => {
       mounted = false;
     };
@@ -211,7 +238,7 @@ export default function App() {
           title_en: item.title_en,
           base_price: item.base_price,
           price_unit: item.price_unit,
-          qty: item.price_unit === 'per_plate' ? 200 : 1,
+          qty: item.price_unit === 'per_plate' ? 150 : 1,
           note: '',
         },
       ];
@@ -294,6 +321,7 @@ export default function App() {
   const showBottomBar =
     route.name === 'home' ||
     route.name === 'menu-card' ||
+    route.name === 'selection-sheet' ||
     route.name === 'gallery' ||
     route.name === 'shortlist' ||
     route.name === 'booking' ||
@@ -301,16 +329,19 @@ export default function App() {
 
   const containerWidth = isStaffView
     ? 'max-w-5xl'
-    : route.name === 'home' || route.name === 'menu-card' || route.name === 'gallery'
+    : route.name === 'home' ||
+      route.name === 'menu-card' ||
+      route.name === 'selection-sheet' ||
+      route.name === 'gallery'
     ? 'max-w-4xl'
     : 'max-w-2xl';
 
-  const waUrl = `https://wa.me/${settings.WhatsApp_Number.replace(/\D/g, '')}?text=${encodeURIComponent(
+  const waUrl = `https://wa.me/${String(settings.WhatsApp_Number ?? '').replace(/\D/g, '')}?text=${encodeURIComponent(
     `${BRAND_NAMES[activeLang]} — inquiry`
   )}`;
 
   return (
-    <div className="min-h-dvh bg-[#FFF9F2] text-[#2B211E] flex flex-col">
+    <div className="min-h-dvh bg-[#FFF9F2] text-[#0D254C] flex flex-col">
       {showSplash && (
         <SplashScreen
           lang={activeLang}
@@ -323,10 +354,10 @@ export default function App() {
       {/* Persistent Top Header */}
       {route.name === 'home' ? (
         <>
-          {/* Symmetrical slim sticky utility bar so controls never offset centered hero brand lockup */}
-          <header className="no-print sticky top-0 z-30 bg-[#FFF9F2]/95 backdrop-blur-md border-b border-[#E5C99E]/70">
+          {/* Clean non-overlapping top utility row placed strictly ABOVE the hero brand & banners */}
+          <header className="no-print bg-[#FFF9F2] border-b border-[#E5C99E]/70">
             <div
-              className={`mx-auto px-3 sm:px-4 py-2 flex items-center justify-between gap-2 ${containerWidth}`}
+              className={`mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 ${containerWidth}`}
             >
               <div
                 className="inline-flex items-center rounded-full bg-white border border-[#E5C99E] p-0.5 shadow-sm shrink-0"
@@ -368,48 +399,56 @@ export default function App() {
             </div>
           </header>
 
-          {/* Centered Hero Brand Block directly below utility row */}
-          <div className="no-print bg-[#FFF9F2] border-b border-[#E5C99E] pt-4 pb-3.5 px-3 sm:px-4">
-            <div className={`mx-auto flex flex-col items-center text-center ${containerWidth}`}>
+          {/* Centered 2-Column Hero Brand Header directly below utility row */}
+          <div className="no-print bg-[#FFF9F2] border-b border-[#E5C99E] pt-3.5 pb-4 px-3 sm:px-4 mb-3">
+            <div className={`mx-auto ${containerWidth}`}>
               <button
                 type="button"
                 onClick={() => setRoute({ name: 'home' })}
-                className="flex items-center justify-center gap-3 sm:gap-4"
+                className="w-full flex items-center justify-center gap-4 sm:gap-6 flex-nowrap text-center"
               >
-                <ShubhokkhonLogo
-                  size={48}
-                  variant="badge"
-                  logoUrl={settings.Logo_URL}
-                  lang={activeLang}
-                  alt={BRAND_NAMES[activeLang]}
-                  className="drop-shadow-sm"
-                />
-                <h1
-                  className={`text-3xl sm:text-4xl font-bold tracking-wide text-[#8B1E2D] leading-relaxed py-1 ${
-                    activeLang === 'bn'
-                      ? 'font-serif-bn'
-                      : activeLang === 'hi'
-                      ? 'font-sans-hi'
-                      : 'font-display-en'
-                  }`}
-                >
-                  {BRAND_NAMES[activeLang]}
-                </h1>
+                {/* Left Column: Standalone Enlarged Circular Royal 'শু' Logo */}
+                <span className="w-20 h-20 sm:w-24 sm:h-24 md:w-[100px] md:h-[100px] shrink-0 flex items-center justify-center">
+                  <ShubhokkhonLogo
+                    fluid
+                    size={100}
+                    variant="badge"
+                    logoUrl={settings.Logo_URL}
+                    lang={activeLang}
+                    alt={BRAND_NAMES[activeLang]}
+                    className="drop-shadow-sm"
+                  />
+                </span>
+
+                {/* Right Column: Wordmark + Gold Divider + 3-dot Tagline */}
+                <span className="flex flex-col items-center text-center min-w-0">
+                  <h1
+                    className={`text-3xl sm:text-4xl font-bold tracking-wide text-[#640E1A] leading-tight ${
+                      activeLang === 'bn'
+                        ? 'font-serif-bn'
+                        : activeLang === 'hi'
+                        ? 'font-sans-hi'
+                        : 'font-display-en'
+                    }`}
+                  >
+                    {BRAND_NAMES[activeLang]}
+                  </h1>
+
+                  {/* Thin antique-gold horizontal divider with center diamond strictly under wordmark */}
+                  <span
+                    className="flex items-center justify-center gap-1.5 w-full max-w-[220px] sm:max-w-[260px] my-1.5"
+                    aria-hidden="true"
+                  >
+                    <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#C89B3C]" />
+                    <span className="w-1.5 h-1.5 rotate-45 bg-[#C89B3C] shrink-0" />
+                    <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#C89B3C]" />
+                  </span>
+
+                  <span className="text-[11px] sm:text-xs font-medium text-[#0D254C]/80 leading-snug max-w-[240px] sm:max-w-none">
+                    {tagline}
+                  </span>
+                </span>
               </button>
-
-              {/* Thin ~56px antique-gold ornamental divider with tiny center diamond */}
-              <div
-                className="mt-1 flex items-center justify-center gap-1.5 w-16"
-                aria-hidden="true"
-              >
-                <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#C89B3C]" />
-                <span className="w-1.5 h-1.5 rotate-45 bg-[#C89B3C] shrink-0" />
-                <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#C89B3C]" />
-              </div>
-
-              <p className="mt-1.5 text-[13px] sm:text-sm font-medium text-[#6E5D57] leading-relaxed">
-                {tagline}
-              </p>
             </div>
           </div>
         </>
@@ -497,7 +536,11 @@ export default function App() {
       )}
 
       {/* Main Content */}
-      <main className={`flex-1 w-full mx-auto px-3 sm:px-4 pt-4 ${containerWidth}`}>
+      <main
+        className={`flex-1 w-full mx-auto px-3 sm:px-4 pt-2 ${
+          showBottomBar ? 'pb-32' : 'pb-8'
+        } ${containerWidth}`}
+      >
         {route.name === 'home' && (
           <HomeScreen
             lang={activeLang}
@@ -506,6 +549,7 @@ export default function App() {
             shortlist={shortlist}
             onOpenDepartment={(deptId) => setRoute({ name: 'menu-card', deptId })}
             onOpenMenuBuilder={() => setRoute({ name: 'menu-card', deptId: 'food' })}
+            onOpenSelectionSheet={() => setRoute({ name: 'selection-sheet' })}
             onOpenStaffPortal={() =>
               setRoute(
                 staffSession
@@ -530,6 +574,7 @@ export default function App() {
             lang={activeLang}
             settings={settings}
             catalog={dynamicCatalog}
+            catalogSource={catalogSource}
             initialDeptId={route.deptId}
             shortlist={shortlist}
             onUpdateShortlistItem={(
@@ -538,11 +583,22 @@ export default function App() {
               qty: number
             ) => {
               setShortlist((prev) => {
-                if (qty <= 0) return prev.filter((x) => x.code !== item.code);
+                const isDayMeal = isDayMealItem(item);
+                const clampedQty = isDayMeal
+                  ? qty <= 0
+                    ? 0
+                    : Math.min(50, Math.max(25, Math.round(qty)))
+                  : qty;
+                if (clampedQty <= 0) return prev.filter((x) => x.code !== item.code);
                 const exists = prev.find((x) => x.code === item.code);
                 if (exists) {
-                  return prev.map((x) => (x.code === item.code ? { ...x, qty } : x));
+                  return prev.map((x) =>
+                    x.code === item.code ? { ...x, qty: clampedQty } : x
+                  );
                 }
+                const headingTitle = dynamicCatalog.headings.find(
+                  (h) => h.id === item.heading_id
+                )?.title_bn;
                 showToast(t.addedToList);
                 return [
                   ...prev,
@@ -554,17 +610,115 @@ export default function App() {
                     title_en: item.title_en,
                     base_price: item.price,
                     price_unit: item.unit,
-                    qty,
+                    qty: clampedQty,
                     note: '',
+                    departmentId: isDayMeal ? 'day_meals' : dept.id,
+                    section: headingTitle,
+                    vegType: item.veg_type,
+                    isDayMeal,
                   },
                 ];
               });
             }}
+            onToggleFoodShortlistItem={(item, headingTitle) => {
+              setShortlist((prev) => {
+                const exists = prev.some((x) => x.code === item.code);
+                if (exists) return prev.filter((x) => x.code !== item.code);
+                showToast(t.addedToList);
+                return [
+                  ...prev,
+                  {
+                    code: item.code,
+                    category: 'Food_Dining',
+                    title_bn: item.title_bn,
+                    title_hi: item.title_hi,
+                    title_en: item.title_en,
+                    base_price: item.price,
+                    price_unit: item.unit,
+                    qty: 1,
+                    note: '',
+                    departmentId: 'food',
+                    section: headingTitle,
+                    vegType: item.veg_type,
+                    isReadyMadePlate: Boolean(
+                      item.is_ready_made_plate ||
+                        item.heading_id === 'food-ready_made_plates' ||
+                        /^(PV|NV)-0\d$/i.test(item.id)
+                    ),
+                  },
+                ];
+              });
+            }}
+            onAddFishMatrixItem={(entry) => {
+              setShortlist((prev) => {
+                const exists = prev.some((x) => x.code === entry.code);
+                const row: ShortlistItem = {
+                  code: entry.code,
+                  category: 'Food_Dining',
+                  title_bn: `${entry.fishName} (${entry.cookStyle})`,
+                  title_hi: `${entry.fishName} (${entry.cookStyle})`,
+                  title_en: `${entry.fishName} (${entry.cookStyle})`,
+                  base_price: entry.price,
+                  price_unit: 'per_plate',
+                  qty: 1,
+                  note: '',
+                  departmentId: 'food',
+                  section: 'মাছ ও চিংড়ি (৯×৯)',
+                  fishName: entry.fishName,
+                  cookStyle: entry.cookStyle,
+                  vegType: 'nonveg',
+                };
+                showToast(t.addedToList);
+                if (exists) return prev.map((x) => (x.code === entry.code ? row : x));
+                return [...prev, row];
+              });
+            }}
+            onRemoveShortlistCode={(code) =>
+              setShortlist((prev) => prev.filter((x) => x.code !== code))
+            }
+            onOpenSelectionSheet={(guestCount) =>
+              setRoute({ name: 'selection-sheet', guestCount })
+            }
             onSaveFoodMenuPlate={(selection) => {
               handleSaveCustomMenu(selection);
             }}
             onGoToShortlist={() => setRoute({ name: 'shortlist' })}
             onBack={() => setRoute({ name: 'home' })}
+          />
+        )}
+
+        {route.name === 'selection-sheet' && (
+          <FreshSelectionSheet
+            lang={activeLang}
+            settings={settings}
+            catalog={dynamicCatalog}
+            shortlist={shortlist}
+            initialGuestCount={route.guestCount}
+            staffSession={staffSession}
+            onUpdateQty={(code, qty) =>
+              setShortlist((prev) => {
+                const isDay = isDayMealCode(code);
+                const nextQty =
+                  isDay && qty > 0
+                    ? Math.min(50, Math.max(25, Math.round(qty)))
+                    : qty;
+                return nextQty <= 0
+                  ? prev.filter((i) => i.code !== code)
+                  : prev.map((i) => (i.code === code ? { ...i, qty: nextQty } : i));
+              })
+            }
+            onRemoveItem={(code) =>
+              setShortlist((prev) => prev.filter((i) => i.code !== code))
+            }
+            onAddMore={() => setRoute({ name: 'menu-card', deptId: 'food' })}
+            onBack={() =>
+              setRoute(
+                staffSession?.role === 'exec'
+                  ? { name: 'exec-dashboard' }
+                  : { name: 'home' }
+              )
+            }
+            onToast={showToast}
           />
         )}
 
@@ -584,7 +738,8 @@ export default function App() {
         {route.name === 'menu-builder' && (
           <CateringMenuCard
             lang={activeLang}
-            menuItems={menuItems}
+            dynamicCatalog={dynamicCatalog}
+            catalogSource={catalogSource}
             initialSelection={editingMenuSelection}
             onSave={handleSaveCustomMenu}
             onBack={() => setRoute({ name: 'home' })}
@@ -609,6 +764,7 @@ export default function App() {
                 prev.map((i) => (i.code === code ? { ...i, note } : i))
               )
             }
+            onOpenSelectionSheet={() => setRoute({ name: 'selection-sheet' })}
             onProceedToBooking={() => setRoute({ name: 'booking' })}
           />
         )}
@@ -683,6 +839,7 @@ export default function App() {
               setRoute({ name: 'home' });
             }}
             onOpenReceipt={(booking) => setRoute({ name: 'receipt', booking })}
+            onOpenSelectionSheet={() => setRoute({ name: 'selection-sheet' })}
             onToast={showToast}
           />
         )}
@@ -765,7 +922,7 @@ export default function App() {
             >
               <Heart className="w-4 h-4 fill-current shrink-0" />
               <span className="truncate hidden sm:inline">{t.shortlist}</span>
-              <span className="min-w-[24px] h-[24px] px-1 rounded-full bg-[#C89B3C] text-[#2B211E] text-[13px] font-bold inline-flex items-center justify-center">
+              <span className="min-w-[24px] h-[24px] px-1 rounded-full bg-[#C89B3C] text-[#0D254C] text-[13px] font-bold inline-flex items-center justify-center">
                 {toLocalDigits(shortlist.length, activeLang)}
               </span>
             </button>

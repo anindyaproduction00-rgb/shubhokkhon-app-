@@ -552,7 +552,7 @@ export function DynamicCatalogEditor({
             className={`min-h-[42px] px-3.5 rounded-2xl border-2 text-[13.5px] font-bold whitespace-nowrap inline-flex items-center gap-1.5 shrink-0 ${
               dept.id === activeDept?.id
                 ? 'bg-[#8B1E2D] border-[#8B1E2D] text-white'
-                : 'bg-white border-[#E5C99E] text-[#2B211E]'
+                : 'bg-white border-[#E5C99E] text-[#0D254C]'
             }`}
           >
             <DepartmentIcon icon={dept.icon} className="w-4 h-4" />
@@ -675,7 +675,7 @@ export function DynamicCatalogEditor({
                           <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-[#FBF1E4] text-[#8B1E2D]">
                             {item.code}
                           </span>
-                          <p className="font-bold text-[14.5px] text-[#2B211E] truncate">
+                          <p className="font-bold text-[14.5px] text-[#0D254C] truncate">
                             {item.title_bn}
                           </p>
                         </div>
@@ -796,7 +796,7 @@ export function DynamicCatalogEditor({
       {/* Add / Edit Item Modal */}
       {itemModal && (
         <div
-          className="fixed inset-0 z-50 bg-[#2B211E]/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-[#0D254C]/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setItemModal(null)}
         >
           <div
@@ -1040,7 +1040,7 @@ export function DynamicCatalogEditor({
       {/* Add / Edit Heading Modal */}
       {headingModal && (
         <div
-          className="fixed inset-0 z-50 bg-[#2B211E]/60 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#0D254C]/60 flex items-center justify-center p-4"
           onClick={() => setHeadingModal(null)}
         >
           <div
@@ -1135,7 +1135,7 @@ export function DynamicCatalogEditor({
       {/* Add Department Modal */}
       {deptModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#2B211E]/60 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#0D254C]/60 flex items-center justify-center p-4"
           onClick={() => setDeptModalOpen(false)}
         >
           <div
@@ -1200,7 +1200,7 @@ export function DynamicCatalogEditor({
       {/* Bulk % Price Updater Modal */}
       {bulkOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#2B211E]/60 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#0D254C]/60 flex items-center justify-center p-4"
           onClick={() => setBulkOpen(false)}
         >
           <div
@@ -1225,7 +1225,7 @@ export function DynamicCatalogEditor({
                   className={`min-h-[40px] rounded-xl border-2 ${
                     bulkScope === sc
                       ? 'bg-[#8B1E2D] border-[#8B1E2D] text-white'
-                      : 'bg-[#FFF9F2] border-[#DFCBB3] text-[#2B211E]'
+                      : 'bg-[#FFF9F2] border-[#DFCBB3] text-[#0D254C]'
                   }`}
                 >
                   {lbl}
@@ -1277,7 +1277,7 @@ export function DynamicCatalogEditor({
                 প্রিভিউ: {toLocalDigits(bulkPreview.count, lang)}টি আইটেম পরিবর্তিত হবে
               </p>
               {bulkPreview.sampleName && (
-                <p className="text-[#2B211E]">
+                <p className="text-[#0D254C]">
                   উদাহরণ: {bulkPreview.sampleName} —{' '}
                   <strong>{formatINR(bulkPreview.sampleBefore, lang)}</strong> →{' '}
                   <strong className="text-[#176E3B]">

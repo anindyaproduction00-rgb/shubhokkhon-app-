@@ -5,10 +5,16 @@ import {
   POLICY_VERSION,
   STORAGE_KEYS,
 } from '../config';
-import { buildDefaultDynamicCatalog } from '../data/demoCatalog';
+import {
+  DEFAULT_FISH_MATRIX,
+  DEFAULT_INCLUSIONS,
+  buildDefaultDynamicCatalog,
+  convertDynamicFoodToMenuItems,
+  isDayMealCode,
+  isDayMealItem,
+} from '../data/demoCatalog';
 import {
   DEMO_CATALOG,
-  DEMO_MENU_ITEMS,
   buildSeedDemoState,
 } from '../data/demoData';
 import type {
@@ -16,14 +22,23 @@ import type {
   AuditLogEntry,
   Booking,
   CatalogByCategory,
+  DefaultInclusionItem,
   DisputeRecord,
   DisputeResolutionType,
   DynamicCatalogState,
+  FishMatrixData,
   LegalEscalationStage,
   MenuItem,
   OrderLineItem,
   PaymentEntry,
+  PriceUnit,
+  RateCardHeading,
+  RateCardItem,
+  SavedSelectionOrder,
+  SelectionOrderPayload,
+  SelectionOrderResponse,
   StaffMember,
+  StaffRole,
   StaffSession,
   VendorJob,
 } from '../types';
@@ -34,6 +49,7 @@ import {
   getTodayIST,
 } from '../utils/dateIST';
 import {
+  calculatePaymentBreakdown,
   calculatePostEventSettlement,
   computeItemLineTotal,
   getBookingBreakdown,
@@ -142,6 +158,98 @@ export async function verifyOTP(phone: string, code: string): Promise<{ ok: bool
 // ==================================================
 // CATALOG, MENU & SETTINGS
 // ==================================================
+const STALE_CATALOG_CACHE_KEYS = [
+  'shubhokkhon_dynamic_ratecard_v1',
+  'shubhokkhon_dynamic_ratecard_v2',
+  'shubhokkhon_dynamic_ratecard_v3',
+  'shubhokkhon_dynamic_ratecard_v4',
+  'shubhokkhon_menu_items_v1',
+  'shubhokkhon_menu_items_v2',
+  'shubhokkhon_catalog_v1',
+  'shubhokkhon_catalog_v2',
+  'shubhokkhon_catalog_v3',
+  'shubhokkhon_catalog_v4',
+  'shubhokkhon_catalog_v5',
+  'shubhokkhon_shortlist_v2',
+];
+
+function hasStaleOldFoodData(items: RateCardItem[]): boolean {
+  if (!Array.isArray(items) || items.length === 0) return true;
+  const foodItems = items.filter((i) => i.department_id === 'food');
+  if (foodItems.length === 0) return true;
+  // Detect legacy MN-* demo food rows, stale Basanti Pulao ₹65 snapshot, or removed hall-rental rows
+  return items.some(
+    (i) =>
+      i.id.startsWith('MN-') ||
+      i.code.startsWith('MN-') ||
+      i.title_bn.includes('কাজু-কিশমিশ সহ') ||
+      i.heading_id === 'decor-hall' ||
+      i.title_bn.includes('এসি কমিউনিটি হল') ||
+      i.title_bn.includes('হেরিটেজ বাগানবাড়ি ও লন')
+  );
+}
+
+export function purgeStaleCatalogCaches(): void {
+  try {
+    for (const key of STALE_CATALOG_CACHE_KEYS) {
+      localStorage.removeItem(key);
+    }
+    // Also clean any stale cached shortlist entry created from old MN-* demo menu
+    const rawShortlist = localStorage.getItem(STORAGE_KEYS.SHORTLIST);
+    if (rawShortlist && (rawShortlist.includes('"MN-') || rawShortlist.includes('কাজু-কিশমিশ সহ'))) {
+      const parsed = JSON.parse(rawShortlist);
+      if (Array.isArray(parsed)) {
+        const cleaned = parsed.filter((entry: { customMenu?: { selectedDishIds?: string[] } }) => {
+          const ids = entry?.customMenu?.selectedDishIds;
+          if (!Array.isArray(ids)) return true;
+          return !ids.some((id) => String(id).startsWith('MN-'));
+        });
+        localStorage.setItem(STORAGE_KEYS.SHORTLIST, JSON.stringify(cleaned));
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function normalizeSettings(raw?: Partial<AppSettings> | null): AppSettings {
+  const merged = { ...DEFAULT_SETTINGS, ...(raw || {}) };
+  const cleanTagline = (value: unknown, fallback: string, legacyMarker: string) => {
+    const str = String(value ?? '').trim();
+    if (!str || str.includes(legacyMarker)) return fallback;
+    if (
+      (str.includes('আপনার পাশে') || str.includes('आपके साथ') || str.toLowerCase().includes('every moment')) &&
+      /\.{2,}$/.test(str)
+    ) {
+      return str.replace(/\.{2,}$/, '...');
+    }
+    return str;
+  };
+  return {
+    ...merged,
+    Brand_Name_BN: String(merged.Brand_Name_BN ?? DEFAULT_SETTINGS.Brand_Name_BN),
+    Brand_Name_HI: String(merged.Brand_Name_HI ?? DEFAULT_SETTINGS.Brand_Name_HI),
+    Brand_Name_EN: String(merged.Brand_Name_EN ?? DEFAULT_SETTINGS.Brand_Name_EN),
+    Tagline_BN: cleanTagline(merged.Tagline_BN, DEFAULT_SETTINGS.Tagline_BN || '', 'আপনার প্রতিটি ক্ষণ'),
+    Tagline_HI: cleanTagline(merged.Tagline_HI, DEFAULT_SETTINGS.Tagline_HI || '', 'आपका हर पल'),
+    Tagline_EN: cleanTagline(merged.Tagline_EN, DEFAULT_SETTINGS.Tagline_EN || '', 'Your Every Moment'),
+    Logo_URL: String(merged.Logo_URL ?? ''),
+    WhatsApp_Number: String(merged.WhatsApp_Number ?? DEFAULT_SETTINGS.WhatsApp_Number),
+    UPI_ID: String(merged.UPI_ID ?? DEFAULT_SETTINGS.UPI_ID),
+    UPI_Payee_Name: String(merged.UPI_Payee_Name ?? DEFAULT_SETTINGS.UPI_Payee_Name),
+    UPI_QR_Image_URL: String(merged.UPI_QR_Image_URL ?? ''),
+    Razorpay_Key_ID: String(merged.Razorpay_Key_ID ?? ''),
+    Active_Zones: String(merged.Active_Zones ?? DEFAULT_SETTINGS.Active_Zones),
+    Pencil_Fee: Number(merged.Pencil_Fee) || DEFAULT_SETTINGS.Pencil_Fee,
+    Min_Advance_Days: Number(merged.Min_Advance_Days) || DEFAULT_SETTINGS.Min_Advance_Days,
+    Visit_SLA_Hours: Number(merged.Visit_SLA_Hours) || DEFAULT_SETTINGS.Visit_SLA_Hours,
+    Review_Window_Hours: Number(merged.Review_Window_Hours) || DEFAULT_SETTINGS.Review_Window_Hours,
+    Dispute_SLA_Days: Number(merged.Dispute_SLA_Days) || DEFAULT_SETTINGS.Dispute_SLA_Days,
+    Max_Discount_Percent: Number(merged.Max_Discount_Percent) || DEFAULT_SETTINGS.Max_Discount_Percent,
+    Payment_Mode: merged.Payment_Mode === 'UPI_QR' ? 'UPI_QR' : 'PA_GATEWAY',
+  };
+}
+
 export async function loadAppData(): Promise<{
   settings: AppSettings;
   catalog: CatalogByCategory;
@@ -149,6 +257,10 @@ export async function loadAppData(): Promise<{
   isDemo: boolean;
 }> {
   ensureDemoSeeded();
+  purgeStaleCatalogCaches();
+  const dynamicSeed = loadDynamicCatalog();
+  const foodMenuItems = convertDynamicFoodToMenuItems(dynamicSeed);
+
   if (isLiveBackendConfigured()) {
     try {
       const res = await fetch(`${APPS_SCRIPT_URL.trim()}?action=catalog&_ts=${Date.now()}`, {
@@ -158,23 +270,27 @@ export async function loadAppData(): Promise<{
         const data = (await res.json()) as {
           settings?: Partial<AppSettings>;
           categories?: Partial<CatalogByCategory>;
-          menuItems?: MenuItem[];
+          catalog?: unknown;
+          fishMatrix?: FishMatrixData;
+          defaultInclusions?: DefaultInclusionItem[];
         };
+        const mergedDynamic = mergeLiveCatalogIntoDynamic(dynamicSeed, data);
+        writeJSON(STORAGE_KEYS.RATE_CARD_CATALOG, mergedDynamic);
         return {
-          settings: { ...DEFAULT_SETTINGS, ...(data.settings || {}) },
+          settings: normalizeSettings(data.settings),
           catalog: { ...DEMO_CATALOG, ...(data.categories || {}) },
-          menuItems: data.menuItems?.length ? data.menuItems : DEMO_MENU_ITEMS,
+          menuItems: convertDynamicFoodToMenuItems(mergedDynamic),
           isDemo: false,
         };
       }
     } catch {
-      // fall through to demo/local fallback
+      // fall through to local 163-item fallback
     }
   }
   return {
-    settings: readJSON<AppSettings>(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS),
+    settings: normalizeSettings(readJSON<AppSettings>(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS)),
     catalog: readJSON<CatalogByCategory>(STORAGE_KEYS.CATALOG, DEMO_CATALOG),
-    menuItems: readJSON<MenuItem[]>(STORAGE_KEYS.MENU_ITEMS, DEMO_MENU_ITEMS),
+    menuItems: foodMenuItems,
     isDemo: true,
   };
 }
@@ -212,6 +328,7 @@ export async function adminSaveCatalog(catalog: CatalogByCategory, menuItems: Me
 // DYNAMIC 6-DEPARTMENT RATE-CARD CATALOG CRUD
 // ==================================================
 export function loadDynamicCatalog(): DynamicCatalogState {
+  purgeStaleCatalogCaches();
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.RATE_CARD_CATALOG);
     if (raw) {
@@ -220,15 +337,32 @@ export function loadDynamicCatalog(): DynamicCatalogState {
         Array.isArray(parsed.departments) &&
         parsed.departments.length > 0 &&
         Array.isArray(parsed.headings) &&
-        Array.isArray(parsed.items)
+        Array.isArray(parsed.items) &&
+        !hasStaleOldFoodData(parsed.items) &&
+        !parsed.departments.some(
+          (d) =>
+            d.title_bn.includes('ডেকোরেশন ও জায়গা') ||
+            (d.id === 'food' &&
+              (d.subtitle_bn.includes('হোটেল-স্টাইল মেনু') ||
+                d.subtitle_bn.includes('মেনু, নিরামিষ/আমিষ')))
+        )
       ) {
         return {
           departments: parsed.departments,
           headings: parsed.headings,
           items: parsed.items,
+          fishMatrix:
+            parsed.fishMatrix?.fishes?.length && parsed.fishMatrix?.styles?.length
+              ? parsed.fishMatrix
+              : DEFAULT_FISH_MATRIX,
+          defaultInclusions: parsed.defaultInclusions?.length
+            ? parsed.defaultInclusions
+            : DEFAULT_INCLUSIONS,
           lastSavedIST: parsed.lastSavedIST || getNowISTTimestamp(),
         };
       }
+      // Remove incompatible legacy cache written under shubhokkhon_catalog_v2
+      localStorage.removeItem(STORAGE_KEYS.RATE_CARD_CATALOG);
     }
   } catch {
     // ignore storage errors
@@ -236,6 +370,505 @@ export function loadDynamicCatalog(): DynamicCatalogState {
   const seeded = buildDefaultDynamicCatalog();
   writeJSON(STORAGE_KEYS.RATE_CARD_CATALOG, seeded);
   return seeded;
+}
+
+function normalizeUnitFromSheet(rawUnit: unknown): PriceUnit {
+  const u = String(rawUnit || '').trim().toLowerCase();
+  if (u.includes('plate') || u.includes('প্লেট') || u.includes('प्लेट')) return 'per_plate';
+  if (u.includes('person') || u.includes('জন') || u.includes('head')) return 'per_person';
+  if (u.includes('day') || u.includes('দিন')) return 'per_day';
+  if (u.includes('session') || u.includes('সেশন')) return 'per_session';
+  if (u.includes('hour') || u.includes('ঘণ্টা') || u.includes('ঘন্টা')) return 'per_hour';
+  if (u.includes('piece') || u.includes('পিস') || u.includes('pc')) return 'per_piece';
+  if (u.includes('set') || u.includes('সেট')) return 'per_set';
+  if (u.includes('sqft') || u.includes('বর্গফুট') || u.includes('sq')) return 'per_sqft';
+  return 'flat';
+}
+
+function normalizeVegFromSheet(rawVeg: unknown): 'veg' | 'nonveg' | undefined {
+  const v = String(rawVeg ?? '').trim().toLowerCase();
+  if (!v || v === 'na' || v === 'n/a' || v === 'none' || v === '-') return undefined;
+  if (v.includes('non') || v.includes('আমিষ') || v === 'nv') return 'nonveg';
+  if (v.includes('veg') || v.includes('নিরামিষ') || v === 'v') return 'veg';
+  return undefined;
+}
+
+function slugifySectionId(deptId: string, sectionTitle: string): string {
+  const clean = sectionTitle
+    .toLowerCase()
+    .replace(/\s+/g, '_')
+    .replace(/[^\u0980-\u09FF\u0900-\u097Fa-z0-9_]/g, '')
+    .slice(0, 48);
+  return `${deptId}-${clean || 'general'}`;
+}
+
+function normalizeDeptIdFromSheet(rawDept: unknown): string {
+  const d = String(rawDept || '').trim().toLowerCase();
+  if (!d) return 'food';
+  if (d === 'food' || d.includes('food') || d.includes('cater') || d.includes('খাওয়া')) return 'food';
+  if (d === 'decor' || d.includes('decor') || d.includes('venue') || d.includes('ডেকোর')) return 'decor';
+  if (d === 'makeup' || d.includes('makeup') || d.includes('মেকআপ') || d.includes('beauty')) return 'makeup';
+  if (d === 'photo' || d.includes('photo') || d.includes('video') || d.includes('ফটো')) return 'photo';
+  if (d === 'rituals' || d.includes('ritual') || d.includes('আচার')) return 'rituals';
+  if (d === 'others' || d.includes('other') || d.includes('package') || d.includes('অন্যান্য')) return 'others';
+  return d;
+}
+
+/**
+ * Critical Merge Rule:
+ * Live Master_Catalog rows from Google Sheet ONLY replace the departments returned by the sheet
+ * (e.g. `food`). Departments NOT returned by the sheet (`decor`, `makeup`, `photo`, `rituals`,
+ * `others`) remain completely intact so no Home department card ever becomes empty!
+ */
+export function mergeLiveCatalogIntoDynamic(
+  base: DynamicCatalogState,
+  livePayload: {
+    catalog?: unknown;
+    fishMatrix?: FishMatrixData;
+    defaultInclusions?: DefaultInclusionItem[];
+  }
+): DynamicCatalogState {
+  const nextFishMatrix =
+    livePayload.fishMatrix?.fishes?.length && livePayload.fishMatrix?.styles?.length
+      ? livePayload.fishMatrix
+      : base.fishMatrix || DEFAULT_FISH_MATRIX;
+  const nextDefaultInclusions =
+    Array.isArray(livePayload.defaultInclusions) && livePayload.defaultInclusions.length > 0
+      ? livePayload.defaultInclusions
+      : base.defaultInclusions || DEFAULT_INCLUSIONS;
+
+  const rawCatalog = livePayload.catalog;
+  if (!rawCatalog) {
+    return {
+      ...base,
+      fishMatrix: nextFishMatrix,
+      defaultInclusions: nextDefaultInclusions,
+    };
+  }
+
+  let flatRows: Record<string, unknown>[] = [];
+  if (Array.isArray(rawCatalog)) {
+    flatRows = rawCatalog.filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'));
+  } else if (typeof rawCatalog === 'object') {
+    const obj = rawCatalog as Record<string, unknown>;
+    if (Array.isArray(obj.items)) {
+      flatRows = obj.items.filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'));
+    } else {
+      // Handle department-keyed object { food: [...], decor: [...] }
+      for (const [key, val] of Object.entries(obj)) {
+        if (Array.isArray(val)) {
+          for (const row of val) {
+            if (row && typeof row === 'object') {
+              flatRows.push({ Department: key, ...(row as Record<string, unknown>) });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (flatRows.length === 0) {
+    return {
+      ...base,
+      fishMatrix: nextFishMatrix,
+      defaultInclusions: nextDefaultInclusions,
+    };
+  }
+
+  // Group parsed live items by normalized department id
+  const replacedDepts = new Set<string>();
+  const liveItems: RateCardItem[] = [];
+  const headingLookup = new Map<string, RateCardHeading>();
+
+  // Map existing heading titles -> heading_id so live sheet rows reuse existing heading ids cleanly
+  const existingHeadingByTitle = new Map<string, RateCardHeading>();
+  for (const h of base.headings) {
+    existingHeadingByTitle.set(`${h.department_id}::${h.title_bn.trim()}`, h);
+    existingHeadingByTitle.set(`${h.department_id}::${h.title_en.trim().toLowerCase()}`, h);
+  }
+
+  const baseItemById = new Map<string, RateCardItem>();
+  for (const bi of base.items) {
+    baseItemById.set(bi.id, bi);
+    baseItemById.set(bi.code, bi);
+  }
+
+  let sortCounter = 1;
+  for (const row of flatRows) {
+    const itemId = String(row.Item_ID ?? row.itemId ?? row.id ?? row.code ?? '').trim();
+    const nameBn = String(row.Item_Name_BN ?? row.title_bn ?? row.name_bn ?? row.name ?? '').trim();
+    if (!itemId && !nameBn) continue;
+
+    const existing = itemId ? baseItemById.get(itemId) : undefined;
+    const deptId = normalizeDeptIdFromSheet(row.Department ?? row.department_id ?? existing?.department_id ?? 'food');
+    replacedDepts.add(deptId);
+
+    const sectionBn = String(row.Section_BN ?? row.section ?? row.Section ?? '').trim();
+    const resolvedId = itemId || existing?.id || `${deptId.toUpperCase()}-${sortCounter}`;
+    const isDayMeal =
+      isDayMealCode(resolvedId) ||
+      Boolean(existing?.is_day_meal) ||
+      sectionBn.startsWith('সকালের জলখাবার') ||
+      sectionBn.startsWith('দুপুরের নিরামিষ খাবার') ||
+      sectionBn.startsWith('দুপুরের আমিষ খাবার');
+
+    const dayMealHeadingId = isDayMeal
+      ? resolvedId.toUpperCase().startsWith('BF-') || sectionBn.startsWith('সকালের জলখাবার')
+        ? 'food-day_breakfast'
+        : resolvedId.toUpperCase().startsWith('NL-') || sectionBn.startsWith('দুপুরের আমিষ খাবার')
+        ? 'food-day_nonveg_lunch'
+        : 'food-day_veg_lunch'
+      : '';
+
+    const isReadyMadePlate =
+      !isDayMeal &&
+      deptId === 'food' &&
+      (sectionBn.startsWith('রেডিমেড প্লেট') ||
+        Boolean(existing?.is_ready_made_plate) ||
+        /^(PV|NV)-0\d$/i.test(resolvedId));
+
+    const matchedHeading =
+      (dayMealHeadingId
+        ? base.headings.find((h) => h.id === dayMealHeadingId)
+        : undefined) ||
+      (isReadyMadePlate
+        ? base.headings.find((h) => h.id === 'food-ready_made_plates')
+        : undefined) ||
+      (sectionBn && existingHeadingByTitle.get(`${deptId}::${sectionBn}`)) ||
+      (existing ? base.headings.find((h) => h.id === existing.heading_id) : undefined);
+
+    const headingId = dayMealHeadingId
+      ? dayMealHeadingId
+      : isReadyMadePlate
+      ? 'food-ready_made_plates'
+      : matchedHeading
+      ? matchedHeading.id
+      : String(row.heading_id || '').trim() || slugifySectionId(deptId, sectionBn || 'অন্যান্য');
+
+    if (!headingLookup.has(headingId)) {
+      headingLookup.set(
+        headingId,
+        matchedHeading || {
+          id: headingId,
+          department_id: isDayMeal ? 'food' : deptId,
+          title_bn: isReadyMadePlate ? 'প্যাকেজ প্লেট' : sectionBn || 'অন্যান্য',
+          title_hi: isReadyMadePlate ? 'पैकेज प्लेट' : sectionBn || 'अन्य',
+          title_en: isReadyMadePlate ? 'Package Plates' : sectionBn || 'Other',
+          veg_rule:
+            headingId === 'food-day_nonveg_lunch'
+              ? 'nonveg_only'
+              : headingId === 'food-day_breakfast' || headingId === 'food-day_veg_lunch'
+              ? 'veg_only'
+              : 'both',
+          is_active: true,
+          sort_order: isReadyMadePlate ? 0 : isDayMeal ? -1 : headingLookup.size + 1,
+        }
+      );
+    }
+
+    const rawActive = row.Is_Active ?? row.is_active;
+    const isActive =
+      rawActive === undefined || rawActive === null || rawActive === ''
+        ? true
+        : rawActive === true || String(rawActive).trim().toLowerCase() === 'true' || String(rawActive).trim() === '1' || String(rawActive).trim().toLowerCase() === 'yes';
+
+    const rawPrice = row.Dummy_Price_INR ?? row.price ?? row.Price_INR ?? existing?.price ?? 0;
+    const numericPrice = Math.max(0, Math.round(Number(String(rawPrice).replace(/[^\d.-]/g, '')) || 0));
+    const includedNote = String(row.Included_Note ?? row.note ?? '').trim();
+    const isAutoIncluded =
+      existing?.is_auto_included ||
+      itemId.startsWith('DF-') ||
+      (numericPrice === 0 && includedNote.includes('বিনামূল্যে'));
+
+    const rawVegVal = row.Veg_Type ?? row.veg_type;
+    const parsedVeg = normalizeVegFromSheet(rawVegVal);
+    const isExplicitNA = (() => {
+      const v = String(rawVegVal ?? '').trim().toLowerCase();
+      return v === 'na' || v === 'n/a' || v === 'none' || v === '-';
+    })();
+    const vegType = isExplicitNA
+      ? undefined
+      : parsedVeg ??
+        existing?.veg_type ??
+        (isDayMeal
+          ? headingId === 'food-day_nonveg_lunch'
+            ? 'nonveg'
+            : 'veg'
+          : deptId === 'food'
+          ? 'veg'
+          : undefined);
+
+    const rawDescBn = String(row.Desc_BN ?? row.desc_bn ?? '').trim();
+    const finalDescBn =
+      isReadyMadePlate || isDayMeal
+        ? includedNote || rawDescBn || existing?.desc_bn || ''
+        : rawDescBn || includedNote || existing?.desc_bn || '';
+
+    liveItems.push({
+      id: resolvedId,
+      department_id: isDayMeal ? 'food' : deptId,
+      heading_id: headingId,
+      code: resolvedId,
+      title_bn: nameBn || existing?.title_bn || resolvedId,
+      title_hi: String(row.Item_Name_HI ?? row.title_hi ?? existing?.title_hi ?? nameBn),
+      title_en: String(row.Item_Name_EN ?? row.title_en ?? existing?.title_en ?? nameBn),
+      desc_bn: finalDescBn,
+      desc_hi: String(row.Desc_HI ?? row.desc_hi ?? existing?.desc_hi ?? ''),
+      desc_en: String(row.Desc_EN ?? row.desc_en ?? existing?.desc_en ?? ''),
+      price: numericPrice,
+      unit: isDayMeal
+        ? 'per_person'
+        : normalizeUnitFromSheet(row.Unit ?? row.unit ?? existing?.unit ?? (deptId === 'food' ? 'per_plate' : 'flat')),
+      veg_type: vegType,
+      badge_bn: includedNote || existing?.badge_bn,
+      badge_hi: existing?.badge_hi,
+      badge_en: existing?.badge_en,
+      image_url: String(row.Image_URL ?? row.image_url ?? existing?.image_url ?? ''),
+      video_url: String(row.Video_URL ?? row.video_url ?? existing?.video_url ?? ''),
+      inclusions_bn: existing?.inclusions_bn,
+      exclusions_bn: existing?.exclusions_bn,
+      meta_bn: existing?.meta_bn,
+      is_auto_included: isAutoIncluded,
+      is_ready_made_plate: isReadyMadePlate,
+      is_day_meal: isDayMeal,
+      is_fish_matrix: existing?.is_fish_matrix,
+      is_active: isActive,
+      sort_order: sortCounter++,
+    });
+  }
+
+  if (replacedDepts.size === 0 || liveItems.length === 0) {
+    return {
+      ...base,
+      fishMatrix: nextFishMatrix,
+      defaultInclusions: nextDefaultInclusions,
+    };
+  }
+
+  // Keep ALL items and headings belonging to departments NOT returned by the sheet!
+  // Also preserve the 12 day meal packages if live food rows don't include any BF-/VL-/NL- items yet.
+  const hasLiveDayMeals = liveItems.some((i) => isDayMealItem(i));
+  const preservedHeadings = base.headings.filter((h) => {
+    if (!replacedDepts.has(h.department_id)) return true;
+    if (
+      !hasLiveDayMeals &&
+      (h.id === 'food-day_breakfast' ||
+        h.id === 'food-day_veg_lunch' ||
+        h.id === 'food-day_nonveg_lunch')
+    ) {
+      return true;
+    }
+    return false;
+  });
+  const preservedItems = base.items.filter((i) => {
+    if (!replacedDepts.has(i.department_id)) return true;
+    if (!hasLiveDayMeals && isDayMealItem(i)) return true;
+    return false;
+  });
+  const mergedHeadings = [...Array.from(headingLookup.values()), ...preservedHeadings];
+  const mergedItems = [...liveItems, ...preservedItems];
+
+  return {
+    departments: base.departments,
+    headings: mergedHeadings,
+    items: mergedItems,
+    fishMatrix: nextFishMatrix,
+    defaultInclusions: nextDefaultInclusions,
+    lastSavedIST: getNowISTTimestamp(),
+  };
+}
+
+export async function fetchLiveDynamicCatalog(base: DynamicCatalogState): Promise<{
+  catalog: DynamicCatalogState;
+  settings?: Partial<AppSettings>;
+  serverTimeIST?: string;
+  isLive: boolean;
+}> {
+  if (!isLiveBackendConfigured()) {
+    return { catalog: base, isLive: false };
+  }
+  try {
+    const res = await fetch(`${APPS_SCRIPT_URL.trim()}?action=catalog&_ts=${Date.now()}`, {
+      cache: 'no-store',
+    });
+    if (!res.ok) return { catalog: base, isLive: false };
+    const data = (await res.json()) as {
+      ok?: boolean;
+      serverTimeIST?: string;
+      settings?: Partial<AppSettings>;
+      catalog?: unknown;
+      fishMatrix?: FishMatrixData;
+      defaultInclusions?: DefaultInclusionItem[];
+    };
+    const merged = mergeLiveCatalogIntoDynamic(base, data);
+    const hasLiveRows = merged.items !== base.items;
+    if (hasLiveRows) {
+      writeJSON(STORAGE_KEYS.RATE_CARD_CATALOG, merged);
+    }
+    return {
+      catalog: merged,
+      settings: data.settings ? normalizeSettings(data.settings) : undefined,
+      serverTimeIST: data.serverTimeIST,
+      isLive: hasLiveRows,
+    };
+  } catch {
+    return { catalog: base, isLive: false };
+  }
+}
+
+export function listSavedSelectionOrders(): SavedSelectionOrder[] {
+  return readJSON<SavedSelectionOrder[]>(STORAGE_KEYS.SAVED_SELECTION_ORDERS, []);
+}
+
+export async function saveSelectionOrder(
+  payload: SelectionOrderPayload
+): Promise<SelectionOrderResponse> {
+  const safeGuests = Math.max(150, Math.round(payload.guestCount || 150));
+  const isDayMealOrderItem = (it: { department: string; itemId: string }) =>
+    it.department === 'day_meals' || isDayMealCode(it.itemId);
+
+  const foodItems = payload.items.filter(
+    (it) => !isDayMealOrderItem(it) && (it.department === 'food' || it.unit === 'per_plate')
+  );
+  const otherItems = payload.items.filter(
+    (it) => isDayMealOrderItem(it) || (it.department !== 'food' && it.unit !== 'per_plate')
+  );
+
+  const perPlateTotal = foodItems.reduce(
+    (sum, it) => sum + Math.max(0, Math.round(it.unitPrice || 0)),
+    0
+  );
+  const foodTotal = foodItems.length > 0 ? perPlateTotal * safeGuests : 0;
+  const otherDeptsTotal = otherItems.reduce(
+    (sum, it) =>
+      sum + Math.max(0, Math.round(it.unitPrice || 0)) * Math.max(1, Math.round(it.qty || 1)),
+    0
+  );
+  const subtotal = foodTotal + otherDeptsTotal;
+  const discount = Math.max(0, Math.round(payload.discountAmount || 0));
+  const grandTotal = Math.max(0, subtotal - discount);
+  const paymentSplit = calculatePaymentBreakdown(
+    grandTotal,
+    payload.pencilFee || 0,
+    discount,
+    subtotal
+  );
+
+  if (isLiveBackendConfigured()) {
+    try {
+      const res = await postAppsScript<SelectionOrderResponse>({
+        action: 'save_selection_order',
+        ...payload,
+        guestCount: safeGuests,
+      });
+      if (res && res.ok) {
+        const localRecord: SavedSelectionOrder = {
+          ...payload,
+          guestCount: safeGuests,
+          bookingId: res.bookingId || `SHK-${Date.now().toString().slice(-4)}`,
+          savedAtIST: res.savedAtIST || getNowISTTimestamp(),
+          perPlateTotal: res.perPlateTotal ?? perPlateTotal,
+          foodTotal: res.foodTotal ?? foodTotal,
+          otherDeptsTotal: res.otherDeptsTotal ?? otherDeptsTotal,
+          grandTotal: res.grandTotal ?? grandTotal,
+          paymentSplit: res.paymentSplit || paymentSplit,
+          driveFileUrl: res.driveFileUrl || '',
+        };
+        const prev = listSavedSelectionOrders();
+        writeJSON(STORAGE_KEYS.SAVED_SELECTION_ORDERS, [localRecord, ...prev].slice(0, 50));
+        return { ...res, isLocal: false };
+      }
+      return {
+        ok: false,
+        error: res?.error || 'Google Sheet-এ অর্ডার সেভ করা যায়নি।',
+      };
+    } catch {
+      return {
+        ok: false,
+        error: 'সার্ভারে সংযোগ ব্যর্থ। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।',
+      };
+    }
+  }
+
+  // Seamless local fallback when APPS_SCRIPT_URL is empty
+  const prev = listSavedSelectionOrders();
+  const nextNum = 2601 + prev.length;
+  const bookingId = `SHK-${nextNum}`;
+  const savedAtIST = getNowISTTimestamp();
+  const record: SavedSelectionOrder = {
+    ...payload,
+    guestCount: safeGuests,
+    bookingId,
+    savedAtIST,
+    perPlateTotal,
+    foodTotal,
+    otherDeptsTotal,
+    grandTotal,
+    paymentSplit,
+    driveFileUrl: '',
+  };
+  writeJSON(STORAGE_KEYS.SAVED_SELECTION_ORDERS, [record, ...prev].slice(0, 50));
+  appendAudit({
+    actor_role: payload.executiveName ? 'exec' : 'customer',
+    actor_name: payload.executiveName || payload.customerName || 'Guest',
+    booking_id: bookingId,
+    action: payload.mode === 'ORDER_COPY' ? 'SELECTION_ORDER_COPY_SAVED' : 'SELECTION_ESTIMATE_SAVED',
+    details: `${payload.items.length} items, ${safeGuests} guests, Grand Total ₹${grandTotal}.`,
+  });
+  return {
+    ok: true,
+    bookingId,
+    savedAtIST,
+    perPlateTotal,
+    foodTotal,
+    otherDeptsTotal,
+    grandTotal,
+    paymentSplit,
+    driveFileUrl: '',
+    isLocal: true,
+  };
+}
+
+export async function adminUpdatePrice(
+  adminId: string,
+  adminPin: string,
+  itemId: string,
+  newPrice: number
+): Promise<{ ok: boolean; error?: string }> {
+  if (!isLiveBackendConfigured()) {
+    return { ok: true };
+  }
+  try {
+    return await postAppsScript({
+      action: 'admin_update_price',
+      adminId,
+      adminPin,
+      itemId,
+      newPrice: Math.max(0, Math.round(newPrice)),
+    });
+  } catch {
+    return { ok: false, error: 'দাম সার্ভারে আপডেট করা যায়নি।' };
+  }
+}
+
+export async function adminSaveItem(
+  adminId: string,
+  adminPin: string,
+  item: RateCardItem
+): Promise<{ ok: boolean; error?: string }> {
+  if (!isLiveBackendConfigured()) {
+    return { ok: true };
+  }
+  try {
+    return await postAppsScript({
+      action: 'admin_save_item',
+      adminId,
+      adminPin,
+      item,
+    });
+  } catch {
+    return { ok: false, error: 'আইটেম সার্ভারে সংরক্ষণ করা যায়নি।' };
+  }
 }
 
 export async function saveDynamicCatalog(
@@ -843,7 +1476,8 @@ export async function recordFinalBalancePayment(
 // ==================================================
 export async function staffLogin(
   id: string,
-  pin: string
+  pin: string,
+  role?: StaffRole
 ): Promise<{ ok: boolean; session?: StaffSession; error?: string }> {
   const cleanId = id.trim().toUpperCase();
   const cleanPin = pin.trim();
@@ -853,7 +1487,12 @@ export async function staffLogin(
 
   if (isLiveBackendConfigured()) {
     try {
-      return await postAppsScript({ action: 'staff_login', id: cleanId, pin: cleanPin });
+      return await postAppsScript({
+        action: 'staff_login',
+        id: cleanId,
+        pin: cleanPin,
+        ...(role ? { role } : {}),
+      });
     } catch {
       return { ok: false, error: 'লগইন সার্ভারে সংযোগ ব্যর্থ।' };
     }

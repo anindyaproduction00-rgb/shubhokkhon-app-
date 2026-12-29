@@ -96,7 +96,7 @@ export function StaffPortalLogin({
             <Lock className="w-3.5 h-3.5" />
             Staff Portal
           </div>
-          <h2 className="text-[21px] font-bold text-[#2B211E]">
+          <h2 className="text-[21px] font-bold text-[#0D254C]">
             {lang === 'bn' ? 'স্টাফ ও অ্যাডমিন প্রবেশ' : lang === 'hi' ? 'स्टाफ व एडमिन लॉगिन' : 'Staff & Admin Login'}
           </h2>
         </div>
@@ -114,7 +114,7 @@ export function StaffPortalLogin({
               className={`p-2.5 rounded-2xl border-2 text-center flex flex-col items-center gap-1.5 transition-all ${
                 selectedRole === r.role
                   ? 'bg-[#8B1E2D] border-[#8B1E2D] text-white'
-                  : 'bg-[#FFF9F2] border-[#DFCBB3] text-[#2B211E]'
+                  : 'bg-[#FFF9F2] border-[#DFCBB3] text-[#0D254C]'
               }`}
             >
               {r.icon}

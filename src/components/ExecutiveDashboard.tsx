@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Calendar,
   Clock,
+  FileSpreadsheet,
   LogOut,
   MapPin,
   RefreshCw,
@@ -31,6 +32,7 @@ interface ExecutiveDashboardProps {
   menuItems: MenuItem[];
   onLogout: () => void;
   onOpenReceipt: (booking: Booking) => void;
+  onOpenSelectionSheet?: () => void;
   onToast: (message: string, type?: 'success' | 'error') => void;
 }
 
@@ -43,6 +45,7 @@ export function ExecutiveDashboard({
   menuItems,
   onLogout,
   onOpenReceipt,
+  onOpenSelectionSheet,
   onToast,
 }: ExecutiveDashboardProps) {
   const t = UI_TEXT[lang];
@@ -102,6 +105,17 @@ export function ExecutiveDashboard({
         <span>{t.zeroCashWarning}</span>
       </div>
 
+      {onOpenSelectionSheet && (
+        <button
+          type="button"
+          onClick={onOpenSelectionSheet}
+          className="w-full min-h-[50px] px-4 rounded-2xl bg-white border-2 border-[#C89B3C] hover:bg-[#FFF5E8] text-[#8B1E2D] font-bold text-[15px] inline-flex items-center justify-center gap-2 wedding-shadow"
+        >
+          <FileSpreadsheet className="w-5 h-5" />
+          <span>নতুন ভিজিট এস্টিমেট / অর্ডার শিট তৈরি করুন ({session.name})</span>
+        </button>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         {bookings.map((b) => {
           const sla = getSLACountdown(b.visit_sla_deadline_iso, lang);
@@ -118,7 +132,7 @@ export function ExecutiveDashboard({
                   <span className="text-[12.5px] font-bold text-[#8B1E2D] bg-[#FBF1E4] px-2 py-0.5 rounded">
                     {b.booking_id} • v{b.order_version}
                   </span>
-                  <h3 className="mt-1 text-[17px] font-bold text-[#2B211E]">
+                  <h3 className="mt-1 text-[17px] font-bold text-[#0D254C]">
                     {b.customer_name}
                   </h3>
                 </div>

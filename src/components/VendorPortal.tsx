@@ -165,7 +165,7 @@ export function VendorPortal({
                   {job.kolkata_zone} • {formatLocalDate(job.event_date, lang)}
                 </p>
                 {job.specs_note && <p>Specs: {job.specs_note}</p>}
-                <p className="font-bold text-[#2B211E]">
+                <p className="font-bold text-[#0D254C]">
                   Assigned Payout: {formatINR(job.payout_amount, lang)} • Status: {job.status}
                 </p>
               </div>
@@ -223,7 +223,7 @@ export function VendorPortal({
 
       {declineTarget && (
         <div
-          className="fixed inset-0 z-50 bg-[#2B211E]/55 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#0D254C]/55 flex items-center justify-center p-4"
           onClick={() => setDeclineTarget(null)}
         >
           <div

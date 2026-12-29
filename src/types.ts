@@ -127,6 +127,13 @@ export interface ShortlistItem {
   price_unit: PriceUnit;
   qty: number;
   note: string;
+  departmentId?: string;
+  section?: string;
+  fishName?: string;
+  cookStyle?: string;
+  vegType?: 'veg' | 'nonveg';
+  isReadyMadePlate?: boolean;
+  isDayMeal?: boolean;
   customMenu?: CustomMenuSelection;
 }
 
@@ -402,14 +409,91 @@ export interface RateCardItem {
   inclusions_bn?: string[];
   exclusions_bn?: string[];
   meta_bn?: string;
+  is_auto_included?: boolean;
+  is_ready_made_plate?: boolean;
+  is_day_meal?: boolean;
+  is_fish_matrix?: boolean;
   is_active: boolean;
   sort_order: number;
+}
+
+export interface FishMatrixData {
+  fishes: string[];
+  styles: string[];
+  rates: Record<string, number[]>;
+}
+
+export interface DefaultInclusionItem {
+  id: string;
+  name_bn: string;
+  note_bn?: string;
+}
+
+export interface FishSelectionEntry {
+  id: string;
+  fishName: string;
+  cookStyle: string;
+  price: number;
+}
+
+export interface SelectionOrderItem {
+  department: string;
+  section: string;
+  itemId: string;
+  name: string;
+  unit: PriceUnit | 'জন';
+  unitPrice: number;
+  qty: number;
+  note: string;
+  fishName?: string;
+  cookStyle?: string;
+  vegType?: 'veg' | 'nonveg';
+}
+
+export interface SelectionOrderPayload {
+  customerName: string;
+  customerPhone: string;
+  customerAddress: string;
+  executiveName: string;
+  eventDate: string;
+  mode: 'ESTIMATE' | 'ORDER_COPY';
+  guestCount: number;
+  discountAmount: number;
+  pencilFee: number;
+  utr: string;
+  items: SelectionOrderItem[];
+}
+
+export interface SelectionOrderResponse {
+  ok: boolean;
+  bookingId?: string;
+  savedAtIST?: string;
+  perPlateTotal?: number;
+  foodTotal?: number;
+  otherDeptsTotal?: number;
+  grandTotal?: number;
+  paymentSplit?: PaymentBreakdown;
+  driveFileUrl?: string;
+  error?: string;
+  isLocal?: boolean;
+}
+
+export interface SavedSelectionOrder extends SelectionOrderPayload {
+  bookingId: string;
+  savedAtIST: string;
+  perPlateTotal: number;
+  foodTotal: number;
+  otherDeptsTotal: number;
+  grandTotal: number;
+  paymentSplit: PaymentBreakdown;
+  driveFileUrl: string;
 }
 
 export interface DynamicCatalogState {
   departments: RateCardDepartment[];
   headings: RateCardHeading[];
   items: RateCardItem[];
+  fishMatrix?: FishMatrixData;
+  defaultInclusions?: DefaultInclusionItem[];
   lastSavedIST: string;
 }
-

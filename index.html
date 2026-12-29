@@ -16,12 +16,12 @@
     <title>শুভক্ষণ — Shubhokkhon • शुभक्षण</title>
     <meta
       name="description"
-      content="আপনার প্রতিটি ক্ষণ, আমাদের শুভক্ষণ। Kolkata's single-banner Bengali wedding and event management platform covering catering menu builder, venues, decor, rituals, beauty, memories, cars, and hospitality."
+      content='প্রতিটি মুহূর্তে "শুভক্ষণ" আপনার পাশে ... Kolkata single-banner Bengali wedding and event management platform covering catering menu builder, decor & setup management, rituals, beauty, memories, cars, and hospitality.'
     />
     <meta property="og:title" content="শুভক্ষণ — Shubhokkhon • शुभक्षण" />
     <meta
       property="og:description"
-      content="আপনার প্রতিটি ক্ষণ, আমাদের শুভক্ষণ। Book complete Bengali wedding and auspicious event services strictly under the Shubhokkhon banner in Kolkata."
+      content='প্রতিটি মুহূর্তে "শুভক্ষণ" আপনার পাশে ... Book complete Bengali wedding and auspicious event services strictly under the Shubhokkhon banner in Kolkata.'
     />
     <meta property="og:type" content="website" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -31,13 +31,18 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#FFF9F2] text-[#2B211E] antialiased selection:bg-[#C89B3C]/30 selection:text-[#8B1E2D]">
+  <body class="bg-[#FFF9F2] text-[#0D254C] antialiased selection:bg-[#C89B3C]/30 selection:text-[#8B1E2D]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
     <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', function () {
-          navigator.serviceWorker.register('/sw.js').catch(function () {});
+          navigator.serviceWorker
+            .register('/sw.js', { updateViaCache: 'none' })
+            .then(function (reg) {
+              reg.update().catch(function () {});
+            })
+            .catch(function () {});
         });
       }
     </script>

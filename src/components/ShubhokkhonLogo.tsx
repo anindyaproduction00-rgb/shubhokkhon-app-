@@ -4,6 +4,7 @@ import { normalizeDriveImageUrl } from '../utils/media';
 
 export interface ShubhokkhonLogoProps {
   size?: number;
+  fluid?: boolean;
   variant?: 'badge' | 'print';
   fit?: 'cover' | 'contain';
   logoUrl?: string;
@@ -24,6 +25,7 @@ const CARDINAL_DOT_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315] as const;
  */
 export function ShubhokkhonLogo({
   size = 48,
+  fluid = false,
   variant = 'badge',
   fit = 'cover',
   logoUrl,
@@ -67,8 +69,10 @@ export function ShubhokkhonLogo({
 
   return (
     <span
-      className={`relative inline-flex items-center justify-center shrink-0 select-none ${className}`}
-      style={{ width: size, height: size }}
+      className={`relative inline-flex items-center justify-center shrink-0 select-none ${
+        fluid ? 'w-full h-full' : ''
+      } ${className}`}
+      style={fluid ? undefined : { width: size, height: size }}
       role="img"
       aria-label={alt}
     >
@@ -157,11 +161,19 @@ export function ShubhokkhonLogo({
       {activeCustomSrc && (
         <span
           className="absolute rounded-full overflow-hidden flex items-center justify-center bg-[#8B1E2D]"
-          style={{
-            width: innerDiameter,
-            height: innerDiameter,
-            padding: fit === 'contain' ? Math.max(2, Math.round(size * 0.05)) : 0,
-          }}
+          style={
+            fluid
+              ? {
+                  width: '74%',
+                  height: '74%',
+                  padding: fit === 'contain' ? '5%' : 0,
+                }
+              : {
+                  width: innerDiameter,
+                  height: innerDiameter,
+                  padding: fit === 'contain' ? Math.max(2, Math.round(size * 0.05)) : 0,
+                }
+          }
         >
           <img
             src={activeCustomSrc}

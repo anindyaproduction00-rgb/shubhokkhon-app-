@@ -9,10 +9,11 @@
 
   --color-ivory: #FFF9F2;
   --color-maroon: #8B1E2D;
+  --color-maroon-deep: #640E1A;
   --color-maroon-dark: #6E1622;
   --color-gold: #C89B3C;
   --color-gold-soft: #FBF1E4;
-  --color-charcoal: #2B211E;
+  --color-charcoal: #0D254C;
   --color-warm-gray: #6E5D57;
   --color-success: #1F8E4D;
   --color-danger: #B3261E;
@@ -21,14 +22,14 @@
 @layer base {
   html {
     background-color: #FFF9F2;
-    color: #2B211E;
+    color: #0D254C;
     font-size: 16px;
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
     background-color: #FFF9F2;
-    color: #2B211E;
+    color: #0D254C;
     min-height: 100dvh;
     overflow-x: hidden;
     font-family: "Hind Siliguri", "Noto Sans Devanagari", "Inter", system-ui, sans-serif;
@@ -438,7 +439,7 @@
 @media print {
   html, body {
     background: #FFFFFF !important;
-    color: #2B211E !important;
+    color: #0D254C !important;
     margin: 0 !important;
     padding: 0 !important;
     -webkit-print-color-adjust: exact !important;

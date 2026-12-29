@@ -5,12 +5,7 @@ import type { AppSettings, StaffMember } from './types';
  * Set VITE_APPS_SCRIPT_URL in your deployment environment (recommended) or paste
  * your deployed Apps Script Web App URL (ending in /exec) directly below.
  */
-const ENV_APPS_SCRIPT_URL =
-  typeof import.meta !== 'undefined' && import.meta.env?.VITE_APPS_SCRIPT_URL
-    ? String(import.meta.env.VITE_APPS_SCRIPT_URL).trim()
-    : '';
-
-export const APPS_SCRIPT_URL = ENV_APPS_SCRIPT_URL || '';
+export const APPS_SCRIPT_URL = import.meta.env.VITE_APPS_SCRIPT_URL || '';
 
 /**
  * Policy version recorded on every customer OTP consent & booking log.
@@ -85,9 +80,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   Brand_Name_BN: 'শুভক্ষণ',
   Brand_Name_HI: 'शुभक्षण',
   Brand_Name_EN: 'Shubhokkhon',
-  Tagline_BN: 'আপনার প্রতিটি ক্ষণ, আমাদের শুভক্ষণ।',
-  Tagline_HI: 'आपका हर पल, हमारा शुभक्षण।',
-  Tagline_EN: 'Your Every Moment, Our Shubhokkhon.',
+  Tagline_BN: 'প্রতিটি মুহূর্তে "শুভক্ষণ" আপনার পাশে ...',
+  Tagline_HI: 'हर पल "शुभक्षण" आपके साथ ...',
+  Tagline_EN: '"Shubhokkhon" by your side in every moment ...',
   Logo_URL: '',
   WhatsApp_Number: '919800000000',
   UPI_ID: 'shubhokkhon@upi',
@@ -107,10 +102,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
 export const STORAGE_KEYS = {
   LANGUAGE: 'shubhokkhon_lang_v2',
-  SHORTLIST: 'shubhokkhon_shortlist_v2',
+  SHORTLIST: 'shubhokkhon_shortlist_v3',
   SETTINGS: 'shubhokkhon_settings_v2',
-  CATALOG: 'shubhokkhon_catalog_v2',
-  MENU_ITEMS: 'shubhokkhon_menu_items_v2',
+  CATALOG: 'shubhokkhon_legacy_gallery_v2',
+  MENU_ITEMS: 'shubhokkhon_menu_items_v3',
   BOOKINGS: 'shubhokkhon_bookings_v2',
   VENDOR_JOBS: 'shubhokkhon_vendor_jobs_v2',
   DISPUTES: 'shubhokkhon_disputes_v2',
@@ -119,5 +114,6 @@ export const STORAGE_KEYS = {
   PAYMENTS: 'shubhokkhon_payments_v2',
   CUSTOMER_SESSION: 'shubhokkhon_customer_session_v2',
   STAFF_SESSION: 'shubhokkhon_staff_session_v2',
-  RATE_CARD_CATALOG: 'shubhokkhon_dynamic_ratecard_v3',
+  RATE_CARD_CATALOG: 'shubhokkhon_catalog_v6',
+  SAVED_SELECTION_ORDERS: 'shubhokkhon_saved_selection_orders_v1',
 } as const;

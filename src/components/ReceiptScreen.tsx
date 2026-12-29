@@ -41,7 +41,7 @@ export function ReceiptScreen({
     t.zeroCashWarning,
   ].join('\n');
 
-  const waUrl = `https://wa.me/${settings.WhatsApp_Number.replace(/\D/g, '')}?text=${encodeURIComponent(summaryLines)}`;
+  const waUrl = `https://wa.me/${String(settings.WhatsApp_Number ?? '').replace(/\D/g, '')}?text=${encodeURIComponent(summaryLines)}`;
 
   return (
     <div className="space-y-4 pb-28">

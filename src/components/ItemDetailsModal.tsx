@@ -58,7 +58,7 @@ export function ItemDetailsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#2B211E]/55 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0D254C]/55 backdrop-blur-xs p-0 sm:p-4"
       onClick={onClose}
     >
       <div
@@ -77,7 +77,7 @@ export function ItemDetailsModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-10 h-10 rounded-full bg-[#FBF1E4] text-[#2B211E] flex items-center justify-center"
+            className="w-10 h-10 rounded-full bg-[#FBF1E4] text-[#0D254C] flex items-center justify-center"
           >
             <X className="w-5 h-5" />
           </button>
@@ -90,7 +90,7 @@ export function ItemDetailsModal({
                 type="button"
                 onClick={() => setTab('photos')}
                 className={`flex-1 min-h-[42px] rounded-xl text-[14px] font-semibold ${
-                  tab === 'photos' ? 'bg-[#8B1E2D] text-white' : 'bg-[#FBF1E4] text-[#2B211E]'
+                  tab === 'photos' ? 'bg-[#8B1E2D] text-white' : 'bg-[#FBF1E4] text-[#0D254C]'
                 }`}
               >
                 Photos
@@ -99,7 +99,7 @@ export function ItemDetailsModal({
                 type="button"
                 onClick={() => setTab('video')}
                 className={`flex-1 min-h-[42px] rounded-xl text-[14px] font-semibold inline-flex items-center justify-center gap-1 ${
-                  tab === 'video' ? 'bg-[#8B1E2D] text-white' : 'bg-[#FBF1E4] text-[#2B211E]'
+                  tab === 'video' ? 'bg-[#8B1E2D] text-white' : 'bg-[#FBF1E4] text-[#0D254C]'
                 }`}
               >
                 <Play className="w-4 h-4 fill-current" />
@@ -109,7 +109,7 @@ export function ItemDetailsModal({
           )}
 
           {tab === 'video' && videoUrl ? (
-            <div className="aspect-video bg-[#2B211E]">
+            <div className="aspect-video bg-[#0D254C]">
               <iframe
                 src={videoUrl}
                 title={title}
@@ -132,7 +132,7 @@ export function ItemDetailsModal({
 
           <div className="p-4 sm:p-5 space-y-4">
             <div>
-              <h2 className="text-[22px] font-bold text-[#2B211E] leading-snug">{title}</h2>
+              <h2 className="text-[22px] font-bold text-[#0D254C] leading-snug">{title}</h2>
               <p className="mt-1 text-[15px] text-[#6E5D57]">{desc}</p>
               <p className="mt-2 text-[22px] font-bold text-[#8B1E2D]">
                 {formatINR(item.base_price, lang)}

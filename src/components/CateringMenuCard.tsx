@@ -1,9 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, Check, Minus, Plus } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, Fish, Minus, Plus, X } from 'lucide-react';
+import {
+  DEFAULT_FISH_MATRIX,
+  DEFAULT_INCLUSIONS,
+  buildDefaultDynamicCatalog,
+  convertDynamicFoodToMenuItems,
+} from '../data/demoCatalog';
 import { MENU_COURSE_LABELS, UI_TEXT, pickText } from '../i18n/translations';
 import type {
   CustomMenuSelection,
   DietaryMode,
+  DynamicCatalogState,
   Language,
   MenuCourseKey,
   MenuItem,
@@ -23,9 +30,18 @@ const COURSE_ORDER: MenuCourseKey[] = [
   'live_counters',
 ];
 
+interface SelectedFishDish {
+  id: string;
+  fishName: string;
+  cookStyle: string;
+  rate: number;
+}
+
 interface CateringMenuCardProps {
   lang: Language;
-  menuItems: MenuItem[];
+  menuItems?: MenuItem[];
+  dynamicCatalog?: DynamicCatalogState;
+  catalogSource?: 'google_sheet' | 'local';
   initialSelection?: CustomMenuSelection;
   onSave: (selection: CustomMenuSelection) => void;
   onBack: () => void;
@@ -34,34 +50,72 @@ interface CateringMenuCardProps {
 
 export function CateringMenuCard({
   lang,
-  menuItems,
+  dynamicCatalog,
+  catalogSource = 'local',
   initialSelection,
   onSave,
   onBack,
   isModalMode = false,
 }: CateringMenuCardProps) {
   const t = UI_TEXT[lang];
+  const resolvedCatalog = useMemo(
+    () => dynamicCatalog || buildDefaultDynamicCatalog(),
+    [dynamicCatalog]
+  );
+
+  const activeMenu = useMemo(
+    () => convertDynamicFoodToMenuItems(resolvedCatalog),
+    [resolvedCatalog]
+  );
+
+  const validMenuIds = useMemo(
+    () => new Set(activeMenu.map((m) => m.id)),
+    [activeMenu]
+  );
+
+  const autoIncludedIds = useMemo(
+    () =>
+      new Set(
+        resolvedCatalog.items
+          .filter((i) => i.department_id === 'food' && i.is_active && i.is_auto_included)
+          .map((i) => i.id)
+      ),
+    [resolvedCatalog.items]
+  );
+
+  const fishMatrix = resolvedCatalog.fishMatrix?.fishes?.length
+    ? resolvedCatalog.fishMatrix
+    : DEFAULT_FISH_MATRIX;
+  const defaultInclusions = resolvedCatalog.defaultInclusions?.length
+    ? resolvedCatalog.defaultInclusions
+    : DEFAULT_INCLUSIONS;
+
   const [dietaryMode, setDietaryMode] = useState<DietaryMode>(
     initialSelection?.dietaryMode || 'nonveg'
   );
   const [nonVegQuickFilter, setNonVegQuickFilter] = useState<'all' | 'nonveg'>('all');
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(
-    () => new Set(initialSelection?.selectedDishIds || ['MN-01', 'MN-08', 'MN-13', 'MN-16', 'MN-30', 'MN-31'])
-  );
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => {
+    const seeded = (initialSelection?.selectedDishIds || []).filter((id) =>
+      validMenuIds.has(id)
+    );
+    return new Set(seeded);
+  });
+  const [selectedFishIdx, setSelectedFishIdx] = useState<number>(0);
+  const [selectedStyleIdx, setSelectedStyleIdx] = useState<number>(0);
+  const [selectedFishDishes, setSelectedFishDishes] = useState<SelectedFishDish[]>([]);
   const [guestCount, setGuestCount] = useState<number>(
-    initialSelection?.guestCount || 200
+    Math.max(150, initialSelection?.guestCount || 150)
   );
 
-  const activeMenu = useMemo(
-    () => menuItems.filter((m) => m.is_active),
-    [menuItems]
-  );
+  const activeFishName = fishMatrix.fishes[selectedFishIdx] || fishMatrix.fishes[0];
+  const activeStyleName = fishMatrix.styles[selectedStyleIdx] || fishMatrix.styles[0];
+  const activeFishPrice = fishMatrix.rates[activeFishName]?.[selectedStyleIdx] ?? 0;
 
   const handleSwitchDietary = (mode: DietaryMode) => {
     setDietaryMode(mode);
     setNonVegQuickFilter('all');
     if (mode === 'veg') {
-      // Remove any non-veg dishes cleanly when switching to pure Veg mode
+      setSelectedFishDishes([]);
       setSelectedIds((prev) => {
         const next = new Set<string>();
         for (const id of prev) {
@@ -74,11 +128,27 @@ export function CateringMenuCard({
   };
 
   const toggleDish = (id: string) => {
+    if (autoIncludedIds.has(id)) return;
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
+    });
+  };
+
+  const handleAddFishDish = () => {
+    if (!activeFishName || !activeStyleName || !activeFishPrice) return;
+    const id = `FISH-${selectedFishIdx + 1}-${selectedStyleIdx + 1}`;
+    setSelectedFishDishes((prev) => {
+      const exists = prev.some((d) => d.id === id);
+      const nextItem: SelectedFishDish = {
+        id,
+        fishName: activeFishName,
+        cookStyle: activeStyleName,
+        rate: activeFishPrice,
+      };
+      return exists ? prev.map((d) => (d.id === id ? nextItem : d)) : [...prev, nextItem];
     });
   };
 
@@ -98,32 +168,59 @@ export function CateringMenuCard({
   }, [activeMenu, dietaryMode, nonVegQuickFilter]);
 
   const selectedDishes = useMemo(
-    () => activeMenu.filter((d) => selectedIds.has(d.id)),
-    [activeMenu, selectedIds]
+    () => activeMenu.filter((d) => selectedIds.has(d.id) && !autoIncludedIds.has(d.id)),
+    [activeMenu, selectedIds, autoIncludedIds]
   );
+
+  const fishPerPlate =
+    dietaryMode === 'nonveg'
+      ? selectedFishDishes.reduce((sum, f) => sum + f.rate, 0)
+      : 0;
 
   const perPlateTotal = useMemo(
-    () => selectedDishes.reduce((sum, d) => sum + d.rate_per_plate, 0),
-    [selectedDishes]
+    () => selectedDishes.reduce((sum, d) => sum + d.rate_per_plate, 0) + fishPerPlate,
+    [selectedDishes, fishPerPlate]
   );
 
-  const estimatedTotal = perPlateTotal * Math.max(20, guestCount);
+  const safeGuests = Math.max(150, guestCount);
+  const totalSelectedCount =
+    selectedDishes.length + (dietaryMode === 'nonveg' ? selectedFishDishes.length : 0);
+  const estimatedTotal = perPlateTotal * safeGuests;
 
   const handleConfirm = () => {
-    if (selectedDishes.length === 0) return;
+    if (totalSelectedCount === 0) return;
+    const fishSnapshot =
+      dietaryMode === 'nonveg'
+        ? selectedFishDishes.map((f) => ({
+            id: f.id,
+            name_bn: `${f.fishName} (${f.cookStyle})`,
+            name_hi: `${f.fishName} (${f.cookStyle})`,
+            name_en: `${f.fishName} (${f.cookStyle})`,
+            veg_type: 'nonveg' as const,
+            course: 'fish_meat' as MenuCourseKey,
+            rate_per_plate: f.rate,
+          }))
+        : [];
+
     onSave({
       dietaryMode,
-      guestCount: Math.max(20, guestCount),
-      selectedDishIds: selectedDishes.map((d) => d.id),
-      dishesSnapshot: selectedDishes.map((d) => ({
-        id: d.id,
-        name_bn: d.name_bn,
-        name_hi: d.name_hi,
-        name_en: d.name_en,
-        veg_type: d.veg_type,
-        course: d.course,
-        rate_per_plate: d.rate_per_plate,
-      })),
+      guestCount: safeGuests,
+      selectedDishIds: [
+        ...selectedDishes.map((d) => d.id),
+        ...fishSnapshot.map((f) => f.id),
+      ],
+      dishesSnapshot: [
+        ...selectedDishes.map((d) => ({
+          id: d.id,
+          name_bn: d.name_bn,
+          name_hi: d.name_hi,
+          name_en: d.name_en,
+          veg_type: d.veg_type,
+          course: d.course,
+          rate_per_plate: d.rate_per_plate,
+        })),
+        ...fishSnapshot,
+      ],
       perPlateTotal,
     });
   };
@@ -193,7 +290,7 @@ export function CateringMenuCard({
               className={`min-h-[40px] px-4 rounded-full text-[13.5px] font-semibold border ${
                 nonVegQuickFilter === 'all'
                   ? 'bg-[#8B1E2D] text-white border-[#8B1E2D]'
-                  : 'bg-[#FFF9F2] text-[#2B211E] border-[#DFCBB3]'
+                  : 'bg-[#FFF9F2] text-[#0D254C] border-[#DFCBB3]'
               }`}
             >
               {t.allItems}
@@ -204,7 +301,7 @@ export function CateringMenuCard({
               className={`min-h-[40px] px-4 rounded-full text-[13.5px] font-semibold border inline-flex items-center gap-1.5 ${
                 nonVegQuickFilter === 'nonveg'
                   ? 'bg-[#B3261E] text-white border-[#B3261E]'
-                  : 'bg-[#FFF9F2] text-[#2B211E] border-[#DFCBB3]'
+                  : 'bg-[#FFF9F2] text-[#0D254C] border-[#DFCBB3]'
               }`}
             >
               <DietaryDot type="nonveg" size={13} />
@@ -212,7 +309,94 @@ export function CateringMenuCard({
             </button>
           </div>
         )}
+
+        <div className="rounded-xl bg-[#EEF8F2] border border-[#1F8E4D]/30 px-3 py-2 text-left text-[12px] text-[#176E3B]">
+          <strong>{lang === 'bn' ? 'ফ্রি অন্তর্ভুক্ত (₹0): ' : 'Auto-included free (₹0): '}</strong>
+          {defaultInclusions.map((inc) => inc.name_bn).join(' • ')}
+        </div>
       </div>
+
+      {/* 9×9 Fish Matrix Selector (Non-Veg only) */}
+      {dietaryMode === 'nonveg' && (
+        <section className="rounded-2xl bg-white border-2 border-[#C89B3C] overflow-hidden wedding-shadow">
+          <div className="bg-gradient-to-r from-[#8B1E2D] to-[#6E1622] text-[#FFF9F2] px-4 py-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Fish className="w-5 h-5 text-[#F5D996] shrink-0" />
+              <div>
+                <h3 className="text-[16px] font-bold leading-tight">
+                  {lang === 'bn'
+                    ? 'মাছ ও চিংড়ি কাস্টম নির্বাচন (৯×৯ ম্যাট্রিক্স)'
+                    : 'Fish & Prawn Matrix (9×9)'}
+                </h3>
+              </div>
+            </div>
+            <DietaryDot type="nonveg" size={15} />
+          </div>
+
+          <div className="p-4 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <select
+                value={selectedFishIdx}
+                onChange={(e) => setSelectedFishIdx(Number(e.target.value))}
+                className="w-full min-h-[44px] px-3 rounded-xl bg-[#FFF9F2] border-2 border-[#E5C99E] font-bold text-[#0D254C]"
+              >
+                {fishMatrix.fishes.map((fish, idx) => (
+                  <option key={fish} value={idx}>
+                    {fish}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={selectedStyleIdx}
+                onChange={(e) => setSelectedStyleIdx(Number(e.target.value))}
+                className="w-full min-h-[44px] px-3 rounded-xl bg-[#FFF9F2] border-2 border-[#E5C99E] font-bold text-[#0D254C]"
+              >
+                {fishMatrix.styles.map((style, idx) => (
+                  <option key={style} value={idx}>
+                    {style} ({formatINR(fishMatrix.rates[activeFishName]?.[idx] ?? 0, lang)})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FFF5E8] border border-[#E5C99E] px-3 py-2">
+              <p className="font-bold text-[#8B1E2D] text-[15px]">
+                {activeFishName} — {activeStyleName}: {formatINR(activeFishPrice, lang)} / প্লেট
+              </p>
+              <button
+                type="button"
+                onClick={handleAddFishDish}
+                className="min-h-[40px] px-3.5 rounded-xl bg-[#8B1E2D] text-white font-bold text-[13.5px] inline-flex items-center gap-1"
+              >
+                <Plus className="w-4 h-4" />
+                {lang === 'bn' ? 'যোগ করুন' : 'Add'}
+              </button>
+            </div>
+
+            {selectedFishDishes.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {selectedFishDishes.map((f) => (
+                  <span
+                    key={f.id}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FDF1F0] border border-[#B3261E]/30 text-[#8B1E2D] text-[13px] font-bold"
+                  >
+                    {f.fishName} ({f.cookStyle}) • {formatINR(f.rate, lang)}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedFishDishes((prev) => prev.filter((x) => x.id !== f.id))
+                      }
+                      aria-label="Remove fish"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Classic Numbered Courses */}
       <div className="space-y-4">
@@ -232,11 +416,13 @@ export function CateringMenuCard({
 
             <div className="divide-y divide-[#F4E9DA]">
               {dishes.map((dish) => {
-                const selected = selectedIds.has(dish.id);
+                const isFree = autoIncludedIds.has(dish.id);
+                const selected = isFree || selectedIds.has(dish.id);
                 return (
                   <button
                     key={dish.id}
                     type="button"
+                    disabled={isFree}
                     onClick={() => toggleDish(dish.id)}
                     className={`w-full text-left px-4 py-3.5 flex items-center justify-between gap-3 transition-colors min-h-[64px] ${
                       selected
@@ -249,16 +435,12 @@ export function CateringMenuCard({
                         <DietaryDot type={dish.veg_type} size={16} />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-[15.5px] font-bold text-[#2B211E] leading-snug">
+                        <p className="text-[15.5px] font-bold text-[#0D254C] leading-snug">
                           {pickText(lang, dish.name_bn, dish.name_hi, dish.name_en)}
                         </p>
-                        <p className="mt-0.5 text-[13px] text-[#6E5D57] leading-snug">
-                          {pickText(
-                            lang,
-                            dish.description_bn,
-                            dish.description_hi,
-                            dish.description_en
-                          )}
+                        <p className="mt-0.5 text-[12.5px] text-[#6E5D57] leading-snug">
+                          {dish.id}
+                          {isFree ? ' • বিনামূল্যে অন্তর্ভুক্ত' : ''}
                         </p>
                       </div>
                     </div>
@@ -272,15 +454,22 @@ export function CateringMenuCard({
                           {lang === 'bn' ? '/ প্লেট' : lang === 'hi' ? '/ प्लेट' : '/ plate'}
                         </p>
                       </div>
-                      <span
-                        className={`w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all ${
-                          selected
-                            ? 'bg-[#8B1E2D] border-[#8B1E2D] text-white'
-                            : 'bg-white border-[#C8B29F] text-transparent'
-                        }`}
-                      >
-                        <Check className="w-4 h-4" strokeWidth={3} />
-                      </span>
+                      {isFree ? (
+                        <span className="px-2 py-1 rounded-full bg-[#EEF8F2] border border-[#1F8E4D]/40 text-[#176E3B] text-[11px] font-bold inline-flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          ফ্রি
+                        </span>
+                      ) : (
+                        <span
+                          className={`w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all ${
+                            selected
+                              ? 'bg-[#8B1E2D] border-[#8B1E2D] text-white'
+                              : 'bg-white border-[#C8B29F] text-transparent'
+                          }`}
+                        >
+                          <Check className="w-4 h-4" strokeWidth={3} />
+                        </span>
+                      )}
                     </div>
                   </button>
                 );
@@ -291,11 +480,9 @@ export function CateringMenuCard({
       </div>
 
       {/* Reassuring Micro-note */}
-      <p className="text-[13.5px] text-center text-[#6E5D57] px-2">
-        {t.menuVisitNote}
-      </p>
+      <p className="text-[13.5px] text-center text-[#6E5D57] px-2">{t.menuVisitNote}</p>
 
-      {/* Sticky Live Per-Plate Calculator Bar */}
+      {/* Sticky Live Per-Plate Calculator Bar (Min 150 Guests) */}
       <div
         className={`${
           isModalMode
@@ -307,8 +494,8 @@ export function CateringMenuCard({
           <div className="flex items-center justify-between gap-2 text-[14px]">
             <div>
               <span className="text-[#6E5D57]">{t.dishesSelected}: </span>
-              <strong className="text-[#2B211E]">
-                {toLocalDigits(selectedDishes.length, lang)}
+              <strong className="text-[#0D254C]">
+                {toLocalDigits(totalSelectedCount, lang)}
               </strong>
             </div>
             <div>
@@ -327,23 +514,23 @@ export function CateringMenuCard({
               <button
                 type="button"
                 aria-label="Decrease guests"
-                onClick={() => setGuestCount((g) => Math.max(20, g - 10))}
+                onClick={() => setGuestCount((g) => Math.max(150, g - 25))}
                 className="w-8 h-8 rounded-lg bg-white border border-[#DFCBB3] flex items-center justify-center text-[#8B1E2D]"
               >
                 <Minus className="w-4 h-4" />
               </button>
               <input
                 type="number"
-                min={20}
+                min={150}
                 max={5000}
                 value={guestCount}
-                onChange={(e) => setGuestCount(Math.max(20, Number(e.target.value) || 20))}
+                onChange={(e) => setGuestCount(Math.max(150, Number(e.target.value) || 150))}
                 className="w-14 text-center font-bold text-[15px] bg-transparent focus:outline-none"
               />
               <button
                 type="button"
                 aria-label="Increase guests"
-                onClick={() => setGuestCount((g) => Math.min(5000, g + 10))}
+                onClick={() => setGuestCount((g) => Math.min(5000, g + 25))}
                 className="w-8 h-8 rounded-lg bg-white border border-[#DFCBB3] flex items-center justify-center text-[#8B1E2D]"
               >
                 <Plus className="w-4 h-4" />
@@ -360,7 +547,7 @@ export function CateringMenuCard({
 
           <button
             type="button"
-            disabled={selectedDishes.length === 0}
+            disabled={totalSelectedCount === 0}
             onClick={handleConfirm}
             className="w-full min-h-[50px] rounded-2xl bg-[#8B1E2D] disabled:bg-[#CBBAB2] hover:bg-[#6E1622] text-white text-[16px] font-bold active:scale-[0.98] transition-all"
           >

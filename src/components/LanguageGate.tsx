@@ -80,7 +80,7 @@ export function LanguageGate({
             {tagline}
           </p>
 
-          <p className="mt-3 text-[14.5px] text-[#2B211E] font-medium">
+          <p className="mt-3 text-[14.5px] text-[#0D254C] font-medium">
             আপনার পছন্দের ভাষা বেছে নিন / भाषा चुनें / Choose Language
           </p>
         </div>

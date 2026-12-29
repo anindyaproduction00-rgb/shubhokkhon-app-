@@ -433,7 +433,7 @@ export function CustomerBookingsScreen({
                     {booking.event_type} — {formatLocalDate(booking.event_date, lang)}
                   </h3>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-[#C89B3C] text-[#2B211E] text-[12px] font-bold shrink-0">
+                <span className="px-2.5 py-1 rounded-full bg-[#C89B3C] text-[#0D254C] text-[12px] font-bold shrink-0">
                   {STATUS_LABELS[booking.status][lang]}
                 </span>
               </div>
@@ -454,7 +454,7 @@ export function CustomerBookingsScreen({
                             <span className="text-[12px] font-bold text-[#8B1E2D] bg-[#FBF1E4] px-1.5 py-0.5 rounded">
                               {item.code}
                             </span>
-                            <p className="mt-1 font-bold text-[15.5px] text-[#2B211E]">
+                            <p className="mt-1 font-bold text-[15.5px] text-[#0D254C]">
                               {title}
                             </p>
                             {item.note && (
@@ -497,7 +497,7 @@ export function CustomerBookingsScreen({
                                   <AlertTriangle className="w-4 h-4" />
                                   {t.itemComplaint} (Dispute Under Review)
                                 </p>
-                                <p className="text-[#2B211E]">{item.complaint_reason}</p>
+                                <p className="text-[#0D254C]">{item.complaint_reason}</p>
                               </div>
                             ) : (
                               <div className="grid grid-cols-2 gap-2">
@@ -631,7 +631,7 @@ export function CustomerBookingsScreen({
                 {booking.admin_note && (
                   <div className="rounded-xl bg-[#EEF8F2] border border-[#1F8E4D]/40 p-3 text-[13.5px]">
                     <p className="font-bold text-[#176E3B]">Admin Written Decision:</p>
-                    <p className="text-[#2B211E] mt-0.5">{booking.admin_note}</p>
+                    <p className="text-[#0D254C] mt-0.5">{booking.admin_note}</p>
                   </div>
                 )}
 
@@ -652,7 +652,7 @@ export function CustomerBookingsScreen({
       {/* Complaint Proof Upload Modal */}
       {complaintTarget && (
         <div
-          className="fixed inset-0 z-50 bg-[#2B211E]/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-[#0D254C]/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setComplaintTarget(null)}
         >
           <div

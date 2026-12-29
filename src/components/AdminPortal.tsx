@@ -293,7 +293,7 @@ export function AdminPortal({
             className={`min-h-[44px] px-4 rounded-full text-[14px] font-bold whitespace-nowrap border ${
               tab === k
                 ? 'bg-[#8B1E2D] text-white border-[#8B1E2D]'
-                : 'bg-white text-[#2B211E] border-[#DFCBB3]'
+                : 'bg-white text-[#0D254C] border-[#DFCBB3]'
             }`}
           >
             {label}
@@ -361,7 +361,7 @@ export function AdminPortal({
                     {d.customer_proof_url && (
                       <img src={d.customer_proof_url} alt="Customer proof" className="w-full h-36 object-cover rounded-lg" />
                     )}
-                    <p className="text-[13px] font-medium text-[#2B211E]">{d.customer_reason}</p>
+                    <p className="text-[13px] font-medium text-[#0D254C]">{d.customer_reason}</p>
                   </div>
                 </div>
 
@@ -438,7 +438,7 @@ export function AdminPortal({
               ['Held Disputes', ledgerKPIs.heldDisputes, '#B3261E'],
               ['Refunds Issued', ledgerKPIs.refunds, '#B3261E'],
               ['Vendor Payouts Due', ledgerKPIs.vendorPayoutsDue, '#8A5A12'],
-              ['Total Unpaid Dues', ledgerKPIs.unpaidDues, '#2B211E'],
+              ['Total Unpaid Dues', ledgerKPIs.unpaidDues, '#0D254C'],
             ].map(([label, amt, color]) => (
               <div key={String(label)} className="rounded-2xl bg-white border border-[#EBDCC8] p-3.5 wedding-shadow">
                 <p className="text-[12.5px] text-[#6E5D57] font-semibold">{label}</p>
@@ -480,7 +480,7 @@ export function AdminPortal({
         <div className="space-y-4">
           <div className="rounded-2xl bg-[#FFF5DE] border-2 border-[#C89B3C] p-4 flex items-start gap-2.5 text-[13.5px]">
             <Scale className="w-5 h-5 text-[#8B1E2D] shrink-0 mt-0.5" />
-            <p className="text-[#2B211E] leading-relaxed">
+            <p className="text-[#0D254C] leading-relaxed">
               <strong>Internal Legal Guardrail:</strong> Cost-benefit check for small amounts •
               Honest complaints are <strong>not defamation</strong> • Knowingly false defamation
               reference: <strong>BNS Section 356</strong> (only after qualified lawyer&apos;s written
@@ -726,7 +726,7 @@ export function AdminPortal({
                     />
                   </div>
                   <div className="space-y-0.5">
-                    <p className="text-[12.5px] font-bold text-[#2B211E]">{preset.filename}</p>
+                    <p className="text-[12.5px] font-bold text-[#0D254C]">{preset.filename}</p>
                     <p className="text-[11px] text-[#6E5D57]">{preset.purpose}</p>
                   </div>
                   <span className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[#8B1E2D]">
@@ -783,7 +783,7 @@ export function AdminPortal({
                   <strong className="text-[#8B1E2D]">{log.action}</strong>
                   <span className="text-[12px] text-[#6E5D57]">{log.timestamp_ist}</span>
                 </div>
-                <p className="text-[#2B211E]">{log.details}</p>
+                <p className="text-[#0D254C]">{log.details}</p>
                 <p className="text-[12px] text-[#6E5D57]">
                   Actor: {log.actor_role.toUpperCase()} ({log.actor_name})
                   {log.booking_id ? ` • ${log.booking_id}` : ''}

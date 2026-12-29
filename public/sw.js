@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shubhokkhon-shell-v4';
+const CACHE_NAME = 'shubhokkhon-shell-v12';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -43,15 +43,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (req.mode === 'navigate') {
+  // Network-first for HTML, JS, and CSS so new builds appear immediately without stale caches
+  if (
+    req.mode === 'navigate' ||
+    req.destination === 'script' ||
+    req.destination === 'style' ||
+    url.pathname.endsWith('.js') ||
+    url.pathname.endsWith('.css')
+  ) {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/', clone)).catch(() => {});
+          if (res.ok && url.origin === self.location.origin) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+          }
           return res;
         })
-        .catch(() => caches.match('/') || caches.match('/index.html'))
+        .catch(() => caches.match(req).then((c) => c || caches.match('/') || caches.match('/index.html')))
     );
     return;
   }

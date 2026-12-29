@@ -67,7 +67,7 @@ export function BookingFormScreen({
 
   const zones = useMemo(
     () =>
-      settings.Active_Zones.split(',')
+      String(settings.Active_Zones ?? '').split(',')
         .map((z) => z.trim())
         .filter(Boolean),
     [settings.Active_Zones]
@@ -85,7 +85,7 @@ export function BookingFormScreen({
   const [landmark, setLandmark] = useState('');
   const [pinCode, setPinCode] = useState('');
   const [kolkataZone, setKolkataZone] = useState(zones[0] || 'দক্ষিণ কলকাতা');
-  const [guestCount, setGuestCount] = useState('200');
+  const [guestCount, setGuestCount] = useState('150');
   const [makeupTime, setMakeupTime] = useState(makeupTimes[3] || makeupTimes[0]);
   const [makeupCount, setMakeupCount] = useState('2');
   const [visitDate, setVisitDate] = useState(minVisitDate);
@@ -211,7 +211,7 @@ export function BookingFormScreen({
         landmark: landmark.trim(),
         pin_code: pinCode.trim(),
         kolkata_zone: kolkataZone,
-        guest_count: Math.max(20, Number(guestCount) || 200),
+        guest_count: Math.max(150, Number(guestCount) || 150),
         makeup_time: needsMakeup ? makeupTime : '',
         makeup_count: needsMakeup ? Math.max(1, Number(makeupCount) || 1) : 0,
         visit_date: visitDate,
@@ -276,7 +276,7 @@ export function BookingFormScreen({
   const inputCls = (err?: string) =>
     `w-full min-h-[48px] px-3.5 rounded-xl bg-white border ${
       err ? 'border-[#B3261E]' : 'border-[#DFCBB3] focus:border-[#8B1E2D]'
-    } focus:outline-none text-[15.5px] text-[#2B211E]`;
+    } focus:outline-none text-[15.5px] text-[#0D254C]`;
 
   return (
     <form onSubmit={handleSubmitUPI} noValidate className="space-y-4 pb-28">
@@ -289,7 +289,7 @@ export function BookingFormScreen({
           <ArrowLeft className="w-5 h-5" />
           {t.back}
         </button>
-        <h2 className="text-[19px] font-bold text-[#2B211E]">
+        <h2 className="text-[19px] font-bold text-[#0D254C]">
           {lang === 'bn'
             ? 'পেন্সিল বুকিং ও OTP সম্মতি'
             : lang === 'hi'
@@ -502,7 +502,7 @@ export function BookingFormScreen({
         <h3 className="text-[17px] font-bold text-[#8B1E2D]">
           2. {t.fairTermsHeading}
         </h3>
-        <ul className="space-y-2 text-[14.5px] text-[#2B211E] leading-relaxed bg-[#FFF9F2] border border-[#E5C99E] rounded-2xl p-3.5">
+        <ul className="space-y-2 text-[14.5px] text-[#0D254C] leading-relaxed bg-[#FFF9F2] border border-[#E5C99E] rounded-2xl p-3.5">
           {t.fairTermsBullets.map((line, i) => (
             <li key={i} className="flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#1F8E4D] shrink-0 mt-1" />
@@ -629,7 +629,7 @@ export function BookingFormScreen({
                 UPI QR Pilot Mode
               </div>
               <div className="p-3 bg-white rounded-2xl border border-[#DFCBB3]">
-                <QRCodeSVG value={upiLink} size={160} fgColor="#2B211E" bgColor="#FFFFFF" />
+                <QRCodeSVG value={upiLink} size={160} fgColor="#0D254C" bgColor="#FFFFFF" />
               </div>
               <div className="flex items-center gap-2 bg-white border border-[#DFCBB3] rounded-xl px-3 py-1.5">
                 <span className="text-[14px] font-semibold">{settings.UPI_ID}</span>

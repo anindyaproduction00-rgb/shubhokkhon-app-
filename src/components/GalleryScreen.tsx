@@ -45,7 +45,7 @@ export function GalleryScreen({
   }, [items, filterIdx, style.subFilters.bn]);
 
   return (
-    <div className="space-y-4 pb-28">
+    <div className="space-y-4 pb-32">
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -56,7 +56,7 @@ export function GalleryScreen({
           {t.back}
         </button>
         <div className="min-w-0">
-          <h2 className="text-[20px] font-bold text-[#2B211E] truncate">
+          <h2 className="text-[20px] font-bold text-[#0D254C] truncate">
             {getCategoryTitle(category, lang)}
           </h2>
           <p className="text-[13.5px] text-[#6E5D57] truncate">
@@ -75,7 +75,7 @@ export function GalleryScreen({
             className={`min-h-[46px] px-4 rounded-full text-[14.5px] font-semibold whitespace-nowrap border shrink-0 transition-all ${
               filterIdx === idx
                 ? 'bg-[#8B1E2D] text-white border-[#8B1E2D]'
-                : 'bg-white text-[#2B211E] border-[#DFCBB3]'
+                : 'bg-white text-[#0D254C] border-[#DFCBB3]'
             }`}
           >
             {label}
@@ -115,7 +115,7 @@ export function GalleryScreen({
                   className="w-full h-full"
                 />
                 {badge && (
-                  <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-[#C89B3C] text-[#2B211E] text-[12px] font-bold shadow">
+                  <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-[#C89B3C] text-[#0D254C] text-[12px] font-bold shadow">
                     {badge}
                   </span>
                 )}
@@ -127,7 +127,7 @@ export function GalleryScreen({
                     <span>{item.sub_category}</span>
                     <span className="font-bold text-[#8B1E2D]">{item.code}</span>
                   </div>
-                  <h3 className="text-[17px] font-bold text-[#2B211E] leading-snug">
+                  <h3 className="text-[17px] font-bold text-[#0D254C] leading-snug">
                     {title}
                   </h3>
                   <p className="mt-1 text-[17.5px] font-bold text-[#8B1E2D]">

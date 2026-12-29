@@ -1,12 +1,14 @@
 import type {
+  DefaultInclusionItem,
   DynamicCatalogState,
+  FishMatrixData,
   MenuCourseKey,
+  MenuItem,
   RateCardDepartment,
   RateCardHeading,
   RateCardItem,
 } from '../types';
 import { getNowISTTimestamp } from '../utils/dateIST';
-import { DEMO_MENU_ITEMS } from './demoData';
 
 export const DEMO_DEPARTMENTS: RateCardDepartment[] = [
   {
@@ -14,9 +16,9 @@ export const DEMO_DEPARTMENTS: RateCardDepartment[] = [
     title_bn: 'খাওয়াদাওয়া',
     title_hi: 'खान-पान',
     title_en: 'Food & Dining',
-    subtitle_bn: 'হোটেল-স্টাইল মেনু, নিরামিষ/আমিষ, মিষ্টি ও লাইভ কাউন্টার',
-    subtitle_hi: 'मेनू कार्ड, शाकाहारी/मांसाहारी, मिठाई व लाइव काउंटर',
-    subtitle_en: 'Veg/Non-Veg Menu Builder, Sweets & Live Counters',
+    subtitle_bn: 'মেনু নির্ধারণ, নিরামিষ/আমিষ।',
+    subtitle_hi: 'मेनू, शाकाहारी/मांसाहारी',
+    subtitle_en: 'Menu, Veg/Non-Veg',
     icon: 'utensils',
     is_catering: true,
     is_active: true,
@@ -24,12 +26,12 @@ export const DEMO_DEPARTMENTS: RateCardDepartment[] = [
   },
   {
     id: 'decor',
-    title_bn: 'ডেকোরেশন ও জায়গা',
-    title_hi: 'वेन्यू और सजावट',
-    title_en: 'Venue & Decor',
-    subtitle_bn: 'বিয়েবাড়ি, প্যান্ডেল, ছাদনাতলা, ফুল, আলো ও সাউন্ড',
-    subtitle_hi: 'हॉल, पंडाल, मंडप, फूल, लाइट व साउंड',
-    subtitle_en: 'Venue, Pandal, Floral, Chandannagar Lights & Sound',
+    title_bn: 'ডেকোরেশন ও ব্যবস্থাপনা',
+    title_hi: 'डेकोरेशन और व्यवस्था',
+    title_en: 'Decor & Management',
+    subtitle_bn: 'প্যান্ডেল, মঞ্চ, ছাদনাতলা, গেট, আলো, সাউন্ড, ডিজে, সানাই ও জেনারেটর — নিজস্ব জায়গায় সম্পূর্ণ সেটআপ (হল ভাড়া নয়)',
+    subtitle_hi: 'पंडाल, मंच, मंडप, गेट, लाइट, साउंड, डीजे, शहनाई और जनरेटर — आपकी जगह पर संपूर्ण सेटअप (हॉल किराया नहीं)',
+    subtitle_en: 'Pandal, stage, mandap, gate, lights, sound, DJ, shehnai & generator — complete setup at your place (no hall rental)',
     icon: 'building',
     is_active: true,
     sort_order: 2,
@@ -39,9 +41,9 @@ export const DEMO_DEPARTMENTS: RateCardDepartment[] = [
     title_bn: 'মেকআপ ও সাজগোজ',
     title_hi: 'साज-सज्जा और मेहंदी',
     title_en: 'Makeup & Styling',
-    subtitle_bn: 'কনে, বর, পরিবার, শাড়ি ড্রেপিং ও মেহেন্দি (হোম সার্ভিস)',
-    subtitle_hi: 'दुल्हन, दूल्हा, परिवार, साड़ी ड्रेपिंग व मेहंदी',
-    subtitle_en: 'Bridal, Groom, Family Styling & Mehendi',
+    subtitle_bn: 'কনে, বর, পরিবার, শাড়ি ড্রেপিং ও মেহেন্দি — জামাকাপড় ও গয়না বাদে',
+    subtitle_hi: 'दुल्हन, दूल्हा, परिवार, साड़ी ड्रेपिंग व मेहंदी — कपड़े और गहने छोड़कर',
+    subtitle_en: 'Bridal, Groom, Family Styling & Mehendi (excluding clothes & jewellery)',
     icon: 'sparkles',
     is_active: true,
     sort_order: 3,
@@ -84,25 +86,64 @@ export const DEMO_DEPARTMENTS: RateCardDepartment[] = [
   },
 ];
 
-export const DEMO_HEADINGS: RateCardHeading[] = [
-  // ---- FOOD (9 classic courses) ----
-  { id: 'food-starters', department_id: 'food', title_bn: 'স্বাগত পানীয় ও স্টার্টার', title_hi: 'वेलकम ड्रिंक व स्टार्टर', title_en: 'Welcome Drinks & Starters', veg_rule: 'both', is_active: true, sort_order: 1 },
-  { id: 'food-salads', department_id: 'food', title_bn: 'স্যালাড ও সাইড', title_hi: 'सलाद व सूप', title_en: 'Salads & Soups', veg_rule: 'both', is_active: true, sort_order: 2 },
-  { id: 'food-rice_breads', department_id: 'food', title_bn: 'মূল পর্ব (ভাত/পোলাও/রুটি)', title_hi: 'मुख्य भाग (चावल/पुलाव/रोटी)', title_en: 'Rice, Pulao & Breads', veg_rule: 'both', is_active: true, sort_order: 3 },
-  { id: 'food-dal_veg', department_id: 'food', title_bn: 'ডাল ও নিরামিষ পদ', title_hi: 'दाल व शाकाहारी व्यंजन', title_en: 'Dal & Veg Curries', veg_rule: 'veg_only', is_active: true, sort_order: 4 },
-  { id: 'food-fish_meat', department_id: 'food', title_bn: 'মাছ / চিংড়ি / মাংস', title_hi: 'मछली / झींगा / मटन', title_en: 'Fish, Prawn & Meat', veg_rule: 'nonveg_only', is_active: true, sort_order: 5 },
-  { id: 'food-chutney_papad', department_id: 'food', title_bn: 'চাটনি ও পাপড়', title_hi: 'चटनी व पापड़', title_en: 'Chutney & Papad', veg_rule: 'veg_only', is_active: true, sort_order: 6 },
-  { id: 'food-desserts', department_id: 'food', title_bn: 'মিষ্টি ও শেষপাত', title_hi: 'मिठाई व आइसक्रीम', title_en: 'Sweets & Desserts', veg_rule: 'veg_only', is_active: true, sort_order: 7 },
-  { id: 'food-paan_refreshers', department_id: 'food', title_bn: 'পান ও মুখশুদ্ধি', title_hi: 'पान व मुखशुद्धि', title_en: 'Paan & Refreshers', veg_rule: 'veg_only', is_active: true, sort_order: 8 },
-  { id: 'food-live_counters', department_id: 'food', title_bn: 'লাইভ কাউন্টার', title_hi: 'लाइव काउंटर', title_en: 'Live Counters', veg_rule: 'veg_only', is_active: true, sort_order: 9 },
+export const DEFAULT_INCLUSIONS: DefaultInclusionItem[] = [
+  { id: 'DF-01', name_bn: 'জল (৫০০ ml)', note_bn: 'বিনামূল্যে অন্তর্ভুক্ত' },
+  { id: 'DF-02', name_bn: 'স্যালাড', note_bn: 'বিনামূল্যে অন্তর্ভুক্ত' },
+  { id: 'DF-03', name_bn: 'রায়তা', note_bn: 'বিনামূল্যে অন্তর্ভুক্ত' },
+  { id: 'DF-04', name_bn: 'আচার', note_bn: 'বিনামূল্যে অন্তর্ভুক্ত' },
+  { id: 'DF-05', name_bn: 'কাসুন্দি', note_bn: 'বিনামূল্যে অন্তর্ভুক্ত' },
+  { id: 'DF-06', name_bn: 'নুন', note_bn: 'বিনামূল্যে অন্তর্ভুক্ত' },
+  { id: 'DF-07', name_bn: 'লেবু', note_bn: 'বিনামূল্যে অন্তর্ভুক্ত' },
+];
 
-  // ---- DECOR (6 headings) ----
-  { id: 'decor-hall', department_id: 'decor', title_bn: 'বিয়েবাড়ি ও হল ভাড়া', title_hi: 'विवाह भवन व हॉल', title_en: 'Wedding Halls & Venues', is_active: true, sort_order: 1 },
-  { id: 'decor-pandal', department_id: 'decor', title_bn: 'প্যান্ডেল ও মঞ্চ', title_hi: 'पंडाल व मंच', title_en: 'Pandal & Main Stage', is_active: true, sort_order: 2 },
-  { id: 'decor-chhadnatola', department_id: 'decor', title_bn: 'ছাদনাতলা ও গায়ে হলুদ', title_hi: 'मंडप व हल्दी सजावट', title_en: 'Chhadnatola & Haldi Decor', is_active: true, sort_order: 3 },
-  { id: 'decor-floral', department_id: 'decor', title_bn: 'ফুল ও গেট সাজ', title_hi: 'फूल व गेट सजावट', title_en: 'Floral Gate & Walkway', is_active: true, sort_order: 4 },
-  { id: 'decor-lights', department_id: 'decor', title_bn: 'চন্দননগর ও ফেয়ারি আলো', title_hi: 'चंदननगर व फेयरी लाइट', title_en: 'Chandannagar & Fairy Lights', is_active: true, sort_order: 5 },
-  { id: 'decor-sound', department_id: 'decor', title_bn: 'সাউন্ড ও জেনারেটর', title_hi: 'साउंड व जनरेटर', title_en: 'Sound System & DG Backup', is_active: true, sort_order: 6 },
+export const DEFAULT_FISH_MATRIX: FishMatrixData = {
+  fishes: ['রুই', 'কাতলা', 'ভেটকি', 'পাবদা', 'পার্সে', 'তোপসে', 'চিংড়ি', 'ইলিশ', 'বাসা মাছ'],
+  styles: ['ভাপা', 'সর্ষে পোস্ত', 'কালিয়া', 'ব্যাটার ফ্রাই', 'কবিরাজি', 'মালাইকারি', 'পাতুরি', 'দই', 'কাটলেট'],
+  rates: {
+    'রুই': [80, 75, 85, 80, 95, 110, 95, 85, 75],
+    'কাতলা': [95, 90, 105, 95, 110, 125, 110, 105, 90],
+    'ভেটকি': [130, 125, 135, 120, 145, 155, 150, 130, 125],
+    'পাবদা': [110, 115, 105, 100, 120, 135, 120, 110, 100],
+    'পার্সে': [100, 105, 95, 95, 115, 125, 110, 100, 95],
+    'তোপসে': [120, 115, 110, 125, 140, 145, 130, 115, 120],
+    'চিংড়ি': [150, 145, 150, 140, 165, 190, 170, 155, 140],
+    'ইলিশ': [210, 200, 190, 175, 220, 230, 220, 205, 180],
+    'বাসা মাছ': [90, 85, 90, 95, 110, 115, 105, 90, 90],
+  },
+};
+
+export const DEMO_HEADINGS: RateCardHeading[] = [
+  // ---- FOOD (3 Small-Batch Day Meal Headings + Ready-Made Plates + 19 custom sections totaling 163 custom items) ----
+  { id: 'food-day_breakfast', department_id: 'food', title_bn: 'সকালের জলখাবার (২৫–৫০ জন)', title_hi: 'सुबह का नाश्ता (25–50 मेहमान)', title_en: 'Morning Breakfast (25–50 Guests)', subtitle_bn: '২৫–৫০ জনের ঘরোয়া ব্যাচ • নিরামিষ', veg_rule: 'veg_only', is_active: true, sort_order: -3 },
+  { id: 'food-day_veg_lunch', department_id: 'food', title_bn: 'দুপুরের নিরামিষ খাবার (২৫–৫০ জন)', title_hi: 'दोपहर का शाकाहारी भोजन (25–50 मेहमान)', title_en: 'Daytime Pure Veg Lunch (25–50 Guests)', subtitle_bn: '২৫–৫০ জনের ঘরোয়া ব্যাচ • নিরামিষ', veg_rule: 'veg_only', is_active: true, sort_order: -2 },
+  { id: 'food-day_nonveg_lunch', department_id: 'food', title_bn: 'দুপুরের আমিষ খাবার (২৫–৫০ জন)', title_hi: 'दोपहर का मांसाहारी भोजन (25–50 मेहमान)', title_en: 'Daytime Non-Veg Lunch (25–50 Guests)', subtitle_bn: '২৫–৫০ জনের ঘরোয়া ব্যাচ • আমিষ', veg_rule: 'nonveg_only', is_active: true, sort_order: -1 },
+  { id: 'food-ready_made_plates', department_id: 'food', title_bn: 'প্যাকেজ প্লেট', title_hi: 'पैकेज प्लेट', title_en: 'Package Plates', veg_rule: 'both', is_active: true, sort_order: 0 },
+  { id: 'food-evening_starters', department_id: 'food', title_bn: 'সন্ধ্যার স্টার্টার', title_hi: 'शाम के स्टार्टर', title_en: 'Evening Starters', veg_rule: 'both', is_active: true, sort_order: 1 },
+  { id: 'food-default_inclusions', department_id: 'food', title_bn: 'প্রতিটি মেনুতে বাধ্যতামূলক', title_hi: 'हर मेनू में निःशुल्क शामिल', title_en: 'Auto-Included Free (₹0)', subtitle_bn: 'প্রতিটি প্লেটে বিনামূল্যে স্বয়ংক্রিয়ভাবে যুক্ত থাকে', veg_rule: 'veg_only', is_active: true, sort_order: 2 },
+  { id: 'food-mutton', department_id: 'food', title_bn: 'মাটন', title_hi: 'मटन', title_en: 'Mutton', veg_rule: 'nonveg_only', is_active: true, sort_order: 3 },
+  { id: 'food-chicken', department_id: 'food', title_bn: 'চিকেন', title_hi: 'चिकन', title_en: 'Chicken', veg_rule: 'nonveg_only', is_active: true, sort_order: 4 },
+  { id: 'food-egg', department_id: 'food', title_bn: 'ডিম', title_hi: 'अंडा', title_en: 'Egg', veg_rule: 'nonveg_only', is_active: true, sort_order: 5 },
+  { id: 'food-rice_pulao', department_id: 'food', title_bn: 'রাইস (লং গ্রেন) ও পোলাও-বিরিয়ানি', title_hi: 'चावल, पुलाव व बिरयानी', title_en: 'Rice, Pulao & Biryani', veg_rule: 'both', is_active: true, sort_order: 6 },
+  { id: 'food-breads', department_id: 'food', title_bn: 'ময়দা ও রুটি', title_hi: 'रोटी व पूड़ी', title_en: 'Breads & Puris', veg_rule: 'veg_only', is_active: true, sort_order: 7 },
+  { id: 'food-dal', department_id: 'food', title_bn: 'ডাল', title_hi: 'दाल', title_en: 'Dal', veg_rule: 'both', is_active: true, sort_order: 8 },
+  { id: 'food-chana_stuffed', department_id: 'food', title_bn: 'চানা ও স্টাফড পদ', title_hi: 'चना व स्टफ्ड व्यंजन', title_en: 'Chana & Stuffed Items', veg_rule: 'both', is_active: true, sort_order: 9 },
+  { id: 'food-noodles_pasta_nv', department_id: 'food', title_bn: 'চাউ ও পাস্তা (নন-ভেজ)', title_hi: 'चाऊमीन व पास्ता (नॉन-वेज)', title_en: 'Noodles & Pasta (Non-Veg)', veg_rule: 'nonveg_only', is_active: true, sort_order: 10 },
+  { id: 'food-paneer', department_id: 'food', title_bn: 'পনির', title_hi: 'पनीर', title_en: 'Paneer', veg_rule: 'veg_only', is_active: true, sort_order: 11 },
+  { id: 'food-kofta', department_id: 'food', title_bn: 'কোফতা', title_hi: 'कोफ्ता', title_en: 'Kofta', veg_rule: 'veg_only', is_active: true, sort_order: 12 },
+  { id: 'food-special_veg', department_id: 'food', title_bn: 'বিশেষ নিরামিষ ও আঞ্চলিক পদ', title_hi: 'विशेष शाकाहारी व क्षेत्रीय व्यंजन', title_en: 'Special Veg & Regional', veg_rule: 'veg_only', is_active: true, sort_order: 13 },
+  { id: 'food-south_indian_veg', department_id: 'food', title_bn: 'সাউথ ইন্ডিয়ান ও ভেজ চাউ-পাস্তা', title_hi: 'साउथ इंडियन व वेज चाऊ-पास्ता', title_en: 'South Indian & Veg Noodles/Pasta', veg_rule: 'veg_only', is_active: true, sort_order: 14 },
+  { id: 'food-chutney', department_id: 'food', title_bn: 'চাটনি', title_hi: 'चटनी', title_en: 'Chutney', veg_rule: 'veg_only', is_active: true, sort_order: 15 },
+  { id: 'food-papad', department_id: 'food', title_bn: 'পাপড়', title_hi: 'पापड़', title_en: 'Papad', veg_rule: 'veg_only', is_active: true, sort_order: 16 },
+  { id: 'food-sweets', department_id: 'food', title_bn: 'মিষ্টি', title_hi: 'मिठाई', title_en: 'Sweets', veg_rule: 'veg_only', is_active: true, sort_order: 17 },
+  { id: 'food-desserts', department_id: 'food', title_bn: 'শেষপাত ও ডেজার্ট', title_hi: 'डेज़र्ट व आइसक्रीम', title_en: 'Desserts & Ice Cream', veg_rule: 'veg_only', is_active: true, sort_order: 18 },
+  { id: 'food-paan', department_id: 'food', title_bn: 'পান ও মুখশুদ্ধি', title_hi: 'पान व मुखशुद्धि', title_en: 'Paan & Refreshers', veg_rule: 'veg_only', is_active: true, sort_order: 19 },
+
+  // ---- DECOR (5 setup-only headings — no hall rental) ----
+  { id: 'decor-pandal', department_id: 'decor', title_bn: 'প্যান্ডেল ও মঞ্চ', title_hi: 'पंडाल व मंच', title_en: 'Pandal & Main Stage', is_active: true, sort_order: 1 },
+  { id: 'decor-chhadnatola', department_id: 'decor', title_bn: 'ছাদনাতলা ও গায়ে হলুদ', title_hi: 'मंडप व हल्दी सजावट', title_en: 'Chhadnatola & Haldi Decor', is_active: true, sort_order: 2 },
+  { id: 'decor-floral', department_id: 'decor', title_bn: 'ফুল ও গেট সাজ', title_hi: 'फूल व गेट सजावट', title_en: 'Floral Gate & Walkway', is_active: true, sort_order: 3 },
+  { id: 'decor-lights', department_id: 'decor', title_bn: 'চন্দননগর ও ফেয়ারি আলো', title_hi: 'चंदननगर व फेयरी लाइट', title_en: 'Chandannagar & Fairy Lights', is_active: true, sort_order: 4 },
+  { id: 'decor-sound', department_id: 'decor', title_bn: 'সাউন্ড ও জেনারেটর', title_hi: 'साउंड व जनरेटर', title_en: 'Sound System & DG Backup', is_active: true, sort_order: 5 },
 
   // ---- MAKEUP (5 headings) ----
   { id: 'makeup-bridal', department_id: 'makeup', title_bn: 'কনের সাজ (বিয়ে ও বৌভাত)', title_hi: 'दुल्हन का श्रृंगार (शादी व रिसेप्शन)', title_en: 'Bridal Makeup (Wedding & Reception)', is_active: true, sort_order: 1 },
@@ -130,56 +171,496 @@ export const DEMO_HEADINGS: RateCardHeading[] = [
   { id: 'others-packages', department_id: 'others', title_bn: 'সম্পূর্ণ বিয়ের বাজেট প্যাকেজ', title_hi: 'संपूर्ण विवाह बजट पैकेज', title_en: 'Complete Wedding Budget Packages', is_active: true, sort_order: 4 },
 ];
 
-const COURSE_TO_HEADING: Record<MenuCourseKey, string> = {
-  starters: 'food-starters',
-  salads: 'food-salads',
-  rice_breads: 'food-rice_breads',
-  dal_veg: 'food-dal_veg',
-  fish_meat: 'food-fish_meat',
-  chutney_papad: 'food-chutney_papad',
-  desserts: 'food-desserts',
-  paan_refreshers: 'food-paan_refreshers',
-  live_counters: 'food-live_counters',
-};
+type FoodSeedTuple = [id: string, heading: string, nameBn: string, price: number, veg: 'veg' | 'nonveg', autoIncluded?: boolean];
 
-const FOOD_ITEMS: RateCardItem[] = DEMO_MENU_ITEMS.map((m, idx) => ({
-  id: m.id,
+const FOOD_TUPLES: FoodSeedTuple[] = [
+  // সন্ধ্যার স্টার্টার (29)
+  ['EV-01', 'food-evening_starters', 'দার্জিলিং চা', 12, 'veg'],
+  ['EV-02', 'food-evening_starters', 'আসাম চা', 10, 'veg'],
+  ['EV-03', 'food-evening_starters', 'ফিল্টার কফি', 10, 'veg'],
+  ['EV-04', 'food-evening_starters', 'টক-মিষ্টি ফুচকা (৫ টা)', 10, 'veg'],
+  ['EV-05', 'food-evening_starters', 'দই-ফুচকা (৫ টা)', 18, 'veg'],
+  ['EV-06', 'food-evening_starters', 'দইবড়া', 15, 'veg'],
+  ['EV-07', 'food-evening_starters', 'পাপড়ি চাট', 10, 'veg'],
+  ['EV-08', 'food-evening_starters', 'লেমন সোডা (সোডা লেমন)', 12, 'veg'],
+  ['EV-09', 'food-evening_starters', 'কোল্ড ড্রিংকস', 15, 'veg'],
+  ['EV-10', 'food-evening_starters', 'কেক', 15, 'veg'],
+  ['EV-11', 'food-evening_starters', 'প্যাটিস', 15, 'veg'],
+  ['EV-12', 'food-evening_starters', 'চিকেন ফ্রাইড', 40, 'nonveg'],
+  ['EV-13', 'food-evening_starters', 'চিকেন স্যাটে', 45, 'nonveg'],
+  ['EV-14', 'food-evening_starters', 'চিকেন তন্দুরি', 55, 'nonveg'],
+  ['EV-15', 'food-evening_starters', 'চিকেন কাবাব', 50, 'nonveg'],
+  ['EV-16', 'food-evening_starters', 'চিকেন টিক্কা', 50, 'nonveg'],
+  ['EV-17', 'food-evening_starters', 'চিকেন ৬৫ (সিক্সটি ফাইভ)', 45, 'nonveg'],
+  ['EV-18', 'food-evening_starters', 'গন্ধরাজ চিকেন', 45, 'nonveg'],
+  ['EV-19', 'food-evening_starters', 'ভেজ বল', 20, 'veg'],
+  ['EV-20', 'food-evening_starters', 'ভেজিটেবল চপ', 15, 'veg'],
+  ['EV-21', 'food-evening_starters', 'মোচার চপ', 18, 'veg'],
+  ['EV-22', 'food-evening_starters', 'ক্রিসপি বেবি কর্ন', 35, 'veg'],
+  ['EV-23', 'food-evening_starters', 'পনির স্যাটে', 40, 'veg'],
+  ['EV-24', 'food-evening_starters', 'পনির টিক্কা', 45, 'veg'],
+  ['EV-25', 'food-evening_starters', 'মকটেল: আপেল-বাসিল', 30, 'veg'],
+  ['EV-26', 'food-evening_starters', 'মকটেল: লিচু-পুদিনা', 30, 'veg'],
+  ['EV-27', 'food-evening_starters', 'আইসক্রিম (ভ্যানিলা)', 20, 'veg'],
+  ['EV-28', 'food-evening_starters', 'আইসক্রিম (চকলেট)', 25, 'veg'],
+  ['EV-29', 'food-evening_starters', 'আইসক্রিম (আম)', 25, 'veg'],
+
+  // প্রতিটি মেনুতে বাধ্যতামূলক (7 Auto-Included ₹0)
+  ['DF-01', 'food-default_inclusions', 'জল (৫০০ ml)', 0, 'veg', true],
+  ['DF-02', 'food-default_inclusions', 'স্যালাড', 0, 'veg', true],
+  ['DF-03', 'food-default_inclusions', 'রায়তা', 0, 'veg', true],
+  ['DF-04', 'food-default_inclusions', 'আচার', 0, 'veg', true],
+  ['DF-05', 'food-default_inclusions', 'কাসুন্দি', 0, 'veg', true],
+  ['DF-06', 'food-default_inclusions', 'নুন', 0, 'veg', true],
+  ['DF-07', 'food-default_inclusions', 'লেবু', 0, 'veg', true],
+
+  // মাটন (6 NV)
+  ['MT-01', 'food-mutton', 'মাটন বিরিয়ানি', 180, 'nonveg'],
+  ['MT-02', 'food-mutton', 'মাটন কষা', 190, 'nonveg'],
+  ['MT-03', 'food-mutton', 'মাটন রেজালা', 200, 'nonveg'],
+  ['MT-04', 'food-mutton', 'মাটন ভুনা', 195, 'nonveg'],
+  ['MT-05', 'food-mutton', 'মাটন কোরমা', 200, 'nonveg'],
+  ['MT-06', 'food-mutton', 'মাটন কবিরাজি', 150, 'nonveg'],
+
+  // চিকেন (6 NV)
+  ['CK-01', 'food-chicken', 'চিকেন বিরিয়ানি', 120, 'nonveg'],
+  ['CK-02', 'food-chicken', 'চিকেন কষা', 95, 'nonveg'],
+  ['CK-03', 'food-chicken', 'চিকেন রেজালা', 105, 'nonveg'],
+  ['CK-04', 'food-chicken', 'চিকেন ভুনা', 100, 'nonveg'],
+  ['CK-05', 'food-chicken', 'চিকেন কোরমা', 105, 'nonveg'],
+  ['CK-06', 'food-chicken', 'চিকেন কবিরাজি', 85, 'nonveg'],
+
+  // ডিম (2 NV)
+  ['EG-01', 'food-egg', 'ডিমের ডেভিল', 22, 'nonveg'],
+  ['EG-02', 'food-egg', 'ডিমের চপ', 20, 'nonveg'],
+
+  // রাইস (লং গ্রেন) ও পোলাও-বিরিয়ানি (15)
+  ['RC-01', 'food-rice_pulao', 'প্লেন রাইস (লং গ্রেন)', 25, 'veg'],
+  ['RC-02', 'food-rice_pulao', 'পি রাইস (মটরশুঁটি ভাত)', 35, 'veg'],
+  ['RC-03', 'food-rice_pulao', 'ফ্রাইড রাইস', 45, 'veg'],
+  ['RC-04', 'food-rice_pulao', 'লেমন রাইস', 35, 'veg'],
+  ['RC-05', 'food-rice_pulao', 'বাসন্তী পোলাও (গোবিন্দভোগ)', 55, 'veg'],
+  ['RC-06', 'food-rice_pulao', 'কাশ্মীরি পোলাও', 65, 'veg'],
+  ['RC-07', 'food-rice_pulao', 'সুগন্ধি পোলাও', 55, 'veg'],
+  ['RC-08', 'food-rice_pulao', 'কেশর পোলাও', 65, 'veg'],
+  ['RC-09', 'food-rice_pulao', 'বেনারসি পোলাও', 70, 'veg'],
+  ['RC-10', 'food-rice_pulao', 'নবাবী বিরিয়ানি', 150, 'nonveg'],
+  ['RC-11', 'food-rice_pulao', 'লখনৌ বিরিয়ানি', 155, 'nonveg'],
+  ['RC-12', 'food-rice_pulao', 'হায়দরাবাদি বিরিয়ানি', 150, 'nonveg'],
+  ['RC-13', 'food-rice_pulao', 'কলকাতা বিরিয়ানি', 140, 'nonveg'],
+  ['RC-14', 'food-rice_pulao', 'কাচ্চি বিরিয়ানি', 170, 'nonveg'],
+  ['RC-15', 'food-rice_pulao', 'ভেজ বিরিয়ানি', 85, 'veg'],
+
+  // ময়দা ও রুটি (6 VEG)
+  ['BR-01', 'food-breads', 'লুচি', 6, 'veg'],
+  ['BR-02', 'food-breads', 'কড়াইশুঁটির কচুরি', 10, 'veg'],
+  ['BR-03', 'food-breads', 'রাধাবল্লভী', 10, 'veg'],
+  ['BR-04', 'food-breads', 'কুলচা', 8, 'veg'],
+  ['BR-05', 'food-breads', 'নান', 12, 'veg'],
+  ['BR-06', 'food-breads', 'ভাটুরা', 12, 'veg'],
+
+  // ডাল (9)
+  ['DL-01', 'food-dal', 'সবজি মুগ ডাল', 25, 'veg'],
+  ['DL-02', 'food-dal', 'মাছের মাথার মুগ ডাল', 45, 'nonveg'],
+  ['DL-03', 'food-dal', 'কাজু-কিশমিশ মুগ ডাল', 35, 'veg'],
+  ['DL-04', 'food-dal', 'প্লেন মুগ ডাল', 20, 'veg'],
+  ['DL-05', 'food-dal', 'কাজু-কিশমিশ ছোলার ডাল', 30, 'veg'],
+  ['DL-06', 'food-dal', 'প্লেন ছোলার ডাল', 20, 'veg'],
+  ['DL-07', 'food-dal', 'ডাল মাখনি', 40, 'veg'],
+  ['DL-08', 'food-dal', 'ডাল তড়কা', 30, 'veg'],
+  ['DL-09', 'food-dal', 'চানার ডাল', 22, 'veg'],
+
+  // চানা ও স্টাফড পদ (5)
+  ['CH-01', 'food-chana_stuffed', 'কাবুলি চানা', 25, 'veg'],
+  ['CH-02', 'food-chana_stuffed', 'কিমা চানা', 10, 'nonveg'],
+  ['CH-03', 'food-chana_stuffed', 'কিমা আলু স্টাফড', 45, 'nonveg'],
+  ['CH-04', 'food-chana_stuffed', 'পনির আলু স্টাফড', 40, 'veg'],
+  ['CH-05', 'food-chana_stuffed', 'চিংড়ি আলু স্টাফড', 65, 'nonveg'],
+
+  // চাউ ও পাস্তা (নন-ভেজ) (6 NV)
+  ['NW-01', 'food-noodles_pasta_nv', 'চিকেন চাউমিন (চাউ)', 45, 'nonveg'],
+  ['NW-02', 'food-noodles_pasta_nv', 'ডিম চাউমিন (চাউ)', 35, 'nonveg'],
+  ['NW-03', 'food-noodles_pasta_nv', 'মিক্সড চাউমিন (চাউ)', 60, 'nonveg'],
+  ['NW-04', 'food-noodles_pasta_nv', 'চিকেন পাস্তা', 55, 'nonveg'],
+  ['NW-05', 'food-noodles_pasta_nv', 'ডিম পাস্তা', 40, 'nonveg'],
+  ['NW-06', 'food-noodles_pasta_nv', 'মিক্সড পাস্তা', 65, 'nonveg'],
+
+  // পনির (6 VEG)
+  ['PN-01', 'food-paneer', 'পনির বাটার মসলা', 65, 'veg'],
+  ['PN-02', 'food-paneer', 'পনির ডালনা', 55, 'veg'],
+  ['PN-03', 'food-paneer', 'পনির টিক্কা', 60, 'veg'],
+  ['PN-04', 'food-paneer', 'শাহী পনির', 70, 'veg'],
+  ['PN-05', 'food-paneer', 'পনির টিক্কা মসলা', 70, 'veg'],
+  ['PN-06', 'food-paneer', 'পনির কোরমা', 65, 'veg'],
+
+  // কোফতা (4 VEG)
+  ['KF-01', 'food-kofta', 'মসলা কোফতা', 50, 'veg'],
+  ['KF-02', 'food-kofta', 'কাশ্মীরি কোফতা', 60, 'veg'],
+  ['KF-03', 'food-kofta', 'মালাই কোফতা', 65, 'veg'],
+  ['KF-04', 'food-kofta', 'এঁচোড় কোফতা', 55, 'veg'],
+
+  // বিশেষ নিরামিষ ও আঞ্চলিক পদ (14 VEG)
+  ['VG-01', 'food-special_veg', 'তন্দুরি আলু', 35, 'veg'],
+  ['VG-02', 'food-special_veg', 'আলু পোস্ত', 40, 'veg'],
+  ['VG-03', 'food-special_veg', 'বেগুন ভাজা', 18, 'veg'],
+  ['VG-04', 'food-special_veg', 'ভেজ রায়তা', 20, 'veg'],
+  ['VG-05', 'food-special_veg', 'মাশরুম মসলা', 55, 'veg'],
+  ['VG-06', 'food-special_veg', 'গ্রিলড ভেজ', 45, 'veg'],
+  ['VG-07', 'food-special_veg', 'গাট্টে কি সবজি', 45, 'veg'],
+  ['VG-08', 'food-special_veg', 'ডাল বাটি চুরমা', 65, 'veg'],
+  ['VG-09', 'food-special_veg', 'বেসন চিল্লা', 25, 'veg'],
+  ['VG-10', 'food-special_veg', 'নবরত্ন সবজি', 55, 'veg'],
+  ['VG-11', 'food-special_veg', 'এঁচোড়ের সবজি', 40, 'veg'],
+  ['VG-12', 'food-special_veg', 'কলার মোচার তরকারি (কেলে কে ফুল কি সবজি)', 40, 'veg'],
+  ['VG-13', 'food-special_veg', 'সাম্বার ডাল', 25, 'veg'],
+  ['VG-14', 'food-special_veg', 'সাম্বার মসলা', 30, 'veg'],
+
+  // সাউথ ইন্ডিয়ান ও ভেজ চাউ-পাস্তা (6 VEG)
+  ['SI-01', 'food-south_indian_veg', 'ইডলি', 25, 'veg'],
+  ['SI-02', 'food-south_indian_veg', 'প্লেন দোসা', 35, 'veg'],
+  ['SI-03', 'food-south_indian_veg', 'মসলা দোসা', 45, 'veg'],
+  ['SI-04', 'food-south_indian_veg', 'উত্তপম', 40, 'veg'],
+  ['SI-05', 'food-south_indian_veg', 'ভেজ চাউমিন (চাউ)', 30, 'veg'],
+  ['SI-06', 'food-south_indian_veg', 'ভেজ পাস্তা ইন হোয়াইট সস', 45, 'veg'],
+
+  // চাটনি (10 VEG)
+  ['CT-01', 'food-chutney', 'খেজুর-আমসত্ত্ব চাটনি', 20, 'veg'],
+  ['CT-02', 'food-chutney', 'প্লাস্টিক চাটনি (পেঁপের চাটনি)', 18, 'veg'],
+  ['CT-03', 'food-chutney', 'আমের চাটনি', 20, 'veg'],
+  ['CT-04', 'food-chutney', 'পুদিনা-ধনেপাতার চাটনি', 12, 'veg'],
+  ['CT-05', 'food-chutney', 'লেবু-মরিচ চাটনি', 12, 'veg'],
+  ['CT-06', 'food-chutney', 'খেজুর-ইমলি (তেঁতুল) চাটনি', 15, 'veg'],
+  ['CT-07', 'food-chutney', 'আনারস চাটনি', 22, 'veg'],
+  ['CT-08', 'food-chutney', 'তেঁতুলের চাটনি', 15, 'veg'],
+  ['CT-09', 'food-chutney', 'করমচার চাটনি', 18, 'veg'],
+  ['CT-10', 'food-chutney', 'ফ্রুট চাটনি', 25, 'veg'],
+
+  // পাপড় (6 unique VEG)
+  ['PP-01', 'food-papad', 'প্লেন পাপড়', 8, 'veg'],
+  ['PP-02', 'food-papad', 'মসলা পাপড়', 12, 'veg'],
+  ['PP-03', 'food-papad', 'চালের পাপড়', 10, 'veg'],
+  ['PP-04', 'food-papad', 'রোস্টেড পাপড়', 8, 'veg'],
+  ['PP-05', 'food-papad', 'ডালের পাপড়', 10, 'veg'],
+  ['PP-06', 'food-papad', 'আচারি পাপড়', 12, 'veg'],
+
+  // মিষ্টি (15 VEG)
+  ['MS-01', 'food-sweets', 'রসগোল্লা', 15, 'veg'],
+  ['MS-02', 'food-sweets', 'গোলাপ জামুন', 18, 'veg'],
+  ['MS-03', 'food-sweets', 'রসমালাই', 28, 'veg'],
+  ['MS-04', 'food-sweets', 'কালাকাঁদ', 25, 'veg'],
+  ['MS-05', 'food-sweets', 'সন্দেশ', 20, 'veg'],
+  ['MS-06', 'food-sweets', 'গুড়ের সন্দেশ', 25, 'veg'],
+  ['MS-07', 'food-sweets', 'পান্তুয়া', 16, 'veg'],
+  ['MS-08', 'food-sweets', 'চমচম', 22, 'veg'],
+  ['MS-09', 'food-sweets', 'বাদামি সন্দেশ', 24, 'veg'],
+  ['MS-10', 'food-sweets', 'রাজভোগ', 26, 'veg'],
+  ['MS-11', 'food-sweets', 'ক্ষীরকদম', 28, 'veg'],
+  ['MS-12', 'food-sweets', 'ল্যাংচা', 18, 'veg'],
+  ['MS-13', 'food-sweets', 'চকলেট সন্দেশ', 26, 'veg'],
+  ['MS-14', 'food-sweets', 'মালপোয়া', 22, 'veg'],
+  ['MS-15', 'food-sweets', 'জিলাপি', 18, 'veg'],
+
+  // শেষপাত ও ডেজার্ট (6 VEG)
+  ['DS-01', 'food-desserts', 'মিষ্টি দই', 22, 'veg'],
+  ['DS-02', 'food-desserts', 'রাবড়ি', 35, 'veg'],
+  ['DS-03', 'food-desserts', 'পায়েস', 28, 'veg'],
+  ['DS-04', 'food-desserts', 'কেশর পায়েস', 35, 'veg'],
+  ['DS-05', 'food-desserts', 'ফিরনি', 30, 'veg'],
+  ['DS-06', 'food-desserts', 'আইসক্রিম (শেষপাত)', 25, 'veg'],
+
+  // পান ও মুখশুদ্ধি (5 VEG)
+  ['PA-01', 'food-paan', 'মিষ্টি মসলা পান', 12, 'veg'],
+  ['PA-02', 'food-paan', 'জর্দা পান', 15, 'veg'],
+  ['PA-03', 'food-paan', 'সাদা পান', 10, 'veg'],
+  ['PA-04', 'food-paan', 'বেনারসি পান', 20, 'veg'],
+  ['PA-05', 'food-paan', 'পান মসলা', 10, 'veg'],
+];
+
+const FOOD_ITEMS: RateCardItem[] = FOOD_TUPLES.map(([id, heading, nameBn, price, veg, autoIncluded], idx) => ({
+  id,
   department_id: 'food',
-  heading_id: COURSE_TO_HEADING[m.course],
-  code: m.id,
-  title_bn: m.name_bn,
-  title_hi: m.name_hi,
-  title_en: m.name_en,
-  desc_bn: m.description_bn,
-  desc_hi: m.description_hi,
-  desc_en: m.description_en,
-  price: m.rate_per_plate,
+  heading_id: heading,
+  code: id,
+  title_bn: nameBn,
+  title_hi: nameBn,
+  title_en: nameBn,
+  desc_bn: autoIncluded ? 'প্রতিটি মেনুতে বিনামূল্যে অন্তর্ভুক্ত' : '',
+  desc_hi: autoIncluded ? 'हर मेनू में निःशुल्क शामिल' : '',
+  desc_en: autoIncluded ? 'Auto-included free with every plate' : '',
+  price,
   unit: 'per_plate',
-  veg_type: m.veg_type,
-  badge_bn: m.id === 'MN-22' || m.id === 'MN-23' || m.id === 'MN-25' || m.id === 'MN-05' ? 'জনপ্রিয়' : undefined,
-  badge_hi: m.id === 'MN-22' || m.id === 'MN-23' || m.id === 'MN-25' || m.id === 'MN-05' ? 'लोकप्रिय' : undefined,
-  badge_en: m.id === 'MN-22' || m.id === 'MN-23' || m.id === 'MN-25' || m.id === 'MN-05' ? 'Popular' : undefined,
-  is_active: m.is_active,
+  veg_type: veg,
+  badge_bn: autoIncluded ? 'ফ্রি অন্তর্ভুক্ত' : undefined,
+  badge_hi: autoIncluded ? 'निःशुल्क शामिल' : undefined,
+  badge_en: autoIncluded ? 'Free Included' : undefined,
+  is_auto_included: Boolean(autoIncluded),
+  is_active: true,
   sort_order: idx + 1,
 }));
 
-const NON_FOOD_ITEMS: RateCardItem[] = [
-  // DECOR — Hall
+export const READY_MADE_PLATES: RateCardItem[] = [
+  // Pure Veg Ready-Made Plates (PV-01 to PV-04)
   {
-    id: 'DC-01', department_id: 'decor', heading_id: 'decor-hall', code: 'VD-101',
-    title_bn: 'এসি কমিউনিটি হল (২৫০–৩৫০ জন)', title_hi: 'एसी कम्युनिटी हॉल (250–350 मेहमान)', title_en: 'AC Community Wedding Hall (250–350 Guests)',
-    desc_bn: 'পৃথক ডাইনিং, ব্রাইডাল রুম ও পার্কিংসহ (উত্তর/দক্ষিণ কলকাতা)', desc_hi: 'डाइनिंग, ब्राइडल रूम व पार्किंग सहित', desc_en: 'Air-conditioned banquet with bridal suite & dining floor',
-    price: 55000, unit: 'per_day', badge_bn: 'জনপ্রিয়', badge_hi: 'लोकप्रिय', badge_en: 'Popular',
-    meta_bn: 'প্রায় ৩,৫০০ বর্গফুট জায়গা', inclusions_bn: ['মূল এসি হল', 'পৃথক ডাইনিং ফ্লোর', 'বেসিক চেয়ার ও টেবিল'], exclusions_bn: ['বিদ্যুৎ বিল (মিটার অনুযায়ী)'],
-    is_active: true, sort_order: 1,
+    id: 'PV-01', department_id: 'food', heading_id: 'food-ready_made_plates', code: 'PV-01',
+    title_bn: 'সাবেকি নিরামিষ প্লেট (ক্লাসিক)', title_hi: 'सात्विक शाकाहारी प्लेट (क्लासिक)', title_en: 'Classic Pure Veg Plate',
+    desc_bn: 'ড্রিংকস: দার্জিলিং চা, লেমন সোডা | স্টার্টার: ভেজিটেবল চপ, পাপড়ি চাট | মেইন: গোবিন্দভোগ বাসন্তী পোলাও, কড়াইশুঁটির কচুরি, ছানার ডালনা, আলু দম, চাটনি ও পাপড় | ফিনিশ: রসগোল্লা, সন্দেশ ও মিষ্টি পান',
+    desc_hi: 'ड्रिंक्स: दार्जिलिंग चाय, लेमन सोडा | स्टार्टर: वेजिटेबल चॉप, पापड़ी चाट | मेन: बासंती पुलाव, कचौरी, छैना डालना, आलू दम, चटनी व पापड़ | फिनिश: रसगुल्ला, संदेश व मीठा पान',
+    desc_en: 'Drinks: Darjeeling Tea, Lemon Soda | Starter: Veg Chop, Papri Chaat | Main: Basanti Pulao, Peas Kachori, Chhana Dalna, Aloo Dum, Chutney & Papad | Finish: Rosogolla, Sandesh & Sweet Paan',
+    price: 250, unit: 'per_plate', veg_type: 'veg',
+    badge_bn: 'ড্রিংকস: দার্জিলিং চা, লেমন সোডা | স্টার্টার: ভেজিটেবল চপ, পাপড়ি চাট | মেইন: গোবিন্দভোগ বাসন্তী পোলাও, কড়াইশুঁটির কচুরি, ছানার ডালনা, আলু দম, চাটনি ও পাপড় | ফিনিশ: রসগোল্লা, সন্দেশ ও মিষ্টি পান',
+    is_ready_made_plate: true, is_active: true, sort_order: 1,
   },
   {
-    id: 'DC-02', department_id: 'decor', heading_id: 'decor-hall', code: 'VD-102',
-    title_bn: 'হেরিটেজ বাগানবাড়ি ও লন (৪০০–৬০০ জন)', title_hi: 'हेरिटेज गार्डन व लॉन (400–600 मेहमान)', title_en: 'Heritage Garden Lawn (400–600 Guests)',
-    desc_bn: 'বড় খোলা লন, অভ্যন্তরীণ হল ও পর্যাপ্ত গাড়ি পার্কিং', desc_hi: 'खुला लॉन, हॉल व बड़ी पार्किंग', desc_en: 'Expansive lawn plus indoor hall ideal for grand weddings',
-    price: 115000, unit: 'per_day', meta_bn: 'প্রায় ৭,০০০ বর্গফুট', is_active: true, sort_order: 2,
+    id: 'PV-02', department_id: 'food', heading_id: 'food-ready_made_plates', code: 'PV-02',
+    title_bn: 'মঙ্গল নিরামিষ প্লেট (পপুলার)', title_hi: 'मंगल शाकाहारी प्लेट (पॉपुलर)', title_en: 'Popular Pure Veg Plate',
+    desc_bn: 'ড্রিংকস: ফিল্টার কফি, মকটেল (আপেল-বাসিল) | স্টার্টার: পনির স্যাটে, দই-ফুচকা | মেইন: জিরা রাইস, বাটার নান, পানির বাটার মশালা, ভেজ ডাল, মিক্স ভেজ, চাটনি ও পাপড় | ফিনিশ: গরম গুলাব জামুন, ভ্যানিলা আইসক্রিম ও পান',
+    desc_hi: 'ड्रिंक्स: फिल्टर कॉफी, मॉकटेल | स्टार्टर: पनीर साटे, दही-फुचका | मेन: जीरा राइस, बटर नान, पनीर बटर मसाला, वेज दाल, मिक्स वेज, चटनी व पापड़ | फिनिश: गुलाब जामुन, आइसक्रीम व पान',
+    desc_en: 'Drinks: Filter Coffee, Mocktail | Starter: Paneer Satay, Doi Fuchka | Main: Jeera Rice, Butter Naan, Paneer Butter Masala, Veg Dal, Mix Veg, Chutney & Papad | Finish: Gulab Jamun, Vanilla Ice Cream & Paan',
+    price: 280, unit: 'per_plate', veg_type: 'veg',
+    badge_bn: 'ড্রিংকস: ফিল্টার কফি, মকটেল (আপেল-বাসিল) | স্টার্টার: পনির স্যাটে, দই-ফুচকা | মেইন: জিরা রাইস, বাটার নান, পানির বাটার মশালা, ভেজ ডাল, মিক্স ভেজ, চাটনি ও পাপড় | ফিনিশ: গরম গুলাব জামুন, ভ্যানিলা আইসক্রিম ও পান',
+    is_ready_made_plate: true, is_active: true, sort_order: 2,
   },
-  // DECOR — Pandal
+  {
+    id: 'PV-03', department_id: 'food', heading_id: 'food-ready_made_plates', code: 'PV-03',
+    title_bn: 'উৎসব নিরামিষ প্লেট (ডিলাক্স)', title_hi: 'उत्सव शाकाहारी प्लेट (डीलक्स)', title_en: 'Deluxe Pure Veg Plate',
+    desc_bn: 'ড্রিংকস: লিচু-পুদিনা মকটেল, আসাম চা | স্টার্টার: পনির টিক্কা, ক্রিসপি বেবি কর্ন | মেইন: কাজু-কিশমিশ পোলাও, কুলচা, ছোলার ডাল, মালাই কোফতা, কাশ্মীরি আলুর দম, চাটনি ও পাপড় | ফিনিশ: বেকড রসগোল্লা, চকলেট আইসক্রিম ও ফায়ার পান',
+    desc_hi: 'ड्रिंक्स: मॉकटेल, असम चाय | स्टार्टर: पनीर टिक्का, बेबी कॉर्न | मेन: पुलाव, कुलचा, चना दाल, मलाई कोफ्ता, कश्मीरी आलू दम, चटनी व पापड़ | फिनिश: बेक्ड रसगुल्ला, चॉकलेट आइसक्रीम व पान',
+    desc_en: 'Drinks: Litchi-Mint Mocktail, Assam Tea | Starter: Paneer Tikka, Crispy Baby Corn | Main: Pulao, Kulcha, Cholar Dal, Malai Kofta, Kashmiri Aloo Dum, Chutney & Papad | Finish: Baked Rosogolla, Chocolate Ice Cream & Paan',
+    price: 320, unit: 'per_plate', veg_type: 'veg',
+    badge_bn: 'ড্রিংকস: লিচু-পুদিনা মকটেল, আসাম চা | স্টার্টার: পনির টিক্কা, ক্রিসপি বেবি কর্ন | মেইন: কাজু-কিশমিশ পোলাও, কুলচা, ছোলার ডাল, মালাই কোফতা, কাশ্মীরি আলুর দম, চাটনি ও পাপড় | ফিনিশ: বেকড রসগোল্লা, চকলেট আইসক্রিম ও ফায়ার পান',
+    is_ready_made_plate: true, is_active: true, sort_order: 3,
+  },
+  {
+    id: 'PV-04', department_id: 'food', heading_id: 'food-ready_made_plates', code: 'PV-04',
+    title_bn: 'রাজকীয় নিরামিষ প্লেট (রয়্যাল)', title_hi: 'शाही शाकाहारी प्लेट (रॉयल)', title_en: 'Royal Pure Veg Plate',
+    desc_bn: 'ড্রিংকস: ২টি মকটেল, কফি | স্টার্টার: পনির টিক্কা, মোচার চপ, দই-ফুচকা | মেইন: ভেজ বিরিয়ানি, লাচ্ছা পরোটা, শাহী পনির, নব রত্ন কোরমা, ভেজ হাক্কা চাউ, চাটনি ও পাপড় | ফিনিশ: নলেন গুড়ের সন্দেশ, আম আইসক্রিম ও মিষ্টি পান',
+    desc_hi: 'ड्रिंक्स: 2 मॉकटेल, कॉफी | स्टार्टर: पनीर टिक्का, मोचार चॉप, दही-फुचका | मेन: वेज बिरयानी, लच्छा पराठा, शाही पनीर, नवरत्न कोरमा, चाऊमीन, चटनी व पापड़ | फिनिश: गुड़ संदेश, आम आइसक्रीम व पान',
+    desc_en: 'Drinks: 2 Mocktails, Coffee | Starter: Paneer Tikka, Mochar Chop, Doi Fuchka | Main: Veg Biryani, Laccha Paratha, Shahi Paneer, Navratna Korma, Veg Chow, Chutney & Papad | Finish: Nolen Gur Sandesh, Mango Ice Cream & Paan',
+    price: 350, unit: 'per_plate', veg_type: 'veg',
+    badge_bn: 'ড্রিংকস: ২টি মকটেল, কফি | স্টার্টার: পনির টিক্কা, মোচার চপ, দই-ফুচকা | মেইন: ভেজ বিরিয়ানি, লাচ্ছা পরোটা, শাহী পনির, নব রত্ন কোরমা, ভেজ হাক্কা চাউ, চাটনি ও পাপড় | ফিনিশ: নলেন গুড়ের সন্দেশ, আম আইসক্রিম ও মিষ্টি পান',
+    is_ready_made_plate: true, is_active: true, sort_order: 4,
+  },
+  // Non-Veg Ready-Made Plates (NV-01 to NV-04)
+  {
+    id: 'NV-01', department_id: 'food', heading_id: 'food-ready_made_plates', code: 'NV-01',
+    title_bn: 'সাবেকি আমিষ প্লেট (চিকেন ও মাছ)', title_hi: 'पारंपरिक मांसाहारी प्लेट (चिकन व मछली)', title_en: 'Classic Non-Veg Plate (Fish & Chicken)',
+    desc_bn: 'ড্রিংকস: দার্জিলিং চা, কোল্ড ড্রিংকস | স্টার্টার: চিকেন পকোড়া/ফ্রাইড, ফুচকা | মেইন: সাদা ভাত, বাসন্তী পোলাও, কাতলা কালিয়া, চিকেন কষা, চাটনি ও পাপড় | ফিনিশ: রসগোল্লা, ভ্যানিলা আইসক্রিম ও পান',
+    desc_hi: 'ड्रिंक्स: चाय, कोल्ड ड्रिंक्स | स्टार्टर: चिकन फ्राइड, फुचका | मेन: चावल, बासंती पुलाव, कतला कालिया, चिकन कषा, चटनी व पापड़ | फिनिश: रसगुल्ला, आइसक्रीम व पान',
+    desc_en: 'Drinks: Darjeeling Tea, Cold Drinks | Starter: Chicken Fry, Fuchka | Main: Steamed Rice, Basanti Pulao, Katla Kalia, Chicken Kosha, Chutney & Papad | Finish: Rosogolla, Vanilla Ice Cream & Paan',
+    price: 350, unit: 'per_plate', veg_type: 'nonveg',
+    badge_bn: 'ড্রিংকস: দার্জিলিং চা, কোল্ড ড্রিংকস | স্টার্টার: চিকেন পকোড়া/ফ্রাইড, ফুচকা | মেইন: সাদা ভাত, বাসন্তী পোলাও, কাতলা কালিয়া, চিকেন কষা, চাটনি ও পাপড় | ফিনিশ: রসগোল্লা, ভ্যানিলা আইসক্রিম ও পান',
+    is_ready_made_plate: true, is_active: true, sort_order: 5,
+  },
+  {
+    id: 'NV-02', department_id: 'food', heading_id: 'food-ready_made_plates', code: 'NV-02',
+    title_bn: 'মঙ্গল আমিষ প্লেট (ভেটকি ও চিকেন)', title_hi: 'मंगल मांसाहारी प्लेट (भेटकी व चिकन)', title_en: 'Popular Non-Veg Plate (Bhetki & Chicken)',
+    desc_bn: 'ড্রিংকস: ফিল্টার কফি, আপেল-বাসিল মকটেল | স্টার্টার: গন্ধরাজ চিকেন, পাপড়ি চাট | মেইন: বাসন্তী পোলাও, বাটার নান, ভেটকি পাতুরি/ফ্রাই, চিকেন রেজালা, চাটনি ও পাপড় | ফিনিশ: বেকড রসগোল্লা, চকলেট আইসক্রিম ও পান',
+    desc_hi: 'ड्रिंक्स: कॉफी, मॉकटेल | स्टार्टर: गंधराज चिकन, पापड़ी चाट | मेन: बासंती पुलाव, बटर नान, भेटकी पातुरी/फ्राई, चिकन रेज़ाला, चटनी व पापड़ | फिनिश: बेक्ड रसगुल्ला, चॉकलेट आइसक्रीम व पान',
+    desc_en: 'Drinks: Filter Coffee, Mocktail | Starter: Gondhoraj Chicken, Papri Chaat | Main: Basanti Pulao, Butter Naan, Bhetki Paturi/Fry, Chicken Rezala, Chutney & Papad | Finish: Baked Rosogolla, Chocolate Ice Cream & Paan',
+    price: 380, unit: 'per_plate', veg_type: 'nonveg',
+    badge_bn: 'ড্রিংকস: ফিল্টার কফি, আপেল-বাসিল মকটেল | স্টার্টার: গন্ধরাজ চিকেন, পাপড়ি চাট | মেইন: বাসন্তী পোলাও, বাটার নান, ভেটকি পাতুরি/ফ্রাই, চিকেন রেজালা, চাটনি ও পাপড় | ফিনিশ: বেকড রসগোল্লা, চকলেট আইসক্রিম ও পান',
+    is_ready_made_plate: true, is_active: true, sort_order: 6,
+  },
+  {
+    id: 'NV-03', department_id: 'food', heading_id: 'food-ready_made_plates', code: 'NV-03',
+    title_bn: 'উৎসব আমিষ প্লেট (মাটন ও মাছ)', title_hi: 'उत्सव मांसाहारी प्लेट (मटन व मछली)', title_en: 'Deluxe Non-Veg Plate (Fish & Mutton)',
+    desc_bn: 'ড্রিংকস: লিচু-পুদিনা মকটেল, চা | স্টার্টার: চিকেন টিক্কা, দই-ফুচকা | মেইন: জিরা রাইস, কুলচা, কাতলা দই/কালিয়া, মাটন কষা, চাটনি ও পাপড় | ফিনিশ: গুলাব জামুন, আম আইসক্রিম ও মিষ্টি পান',
+    desc_hi: 'ड्रिंक्स: मॉकटेल, चाय | स्टार्टर: चिकन टिक्का, दही-फुचका | मेन: जीरा राइस, कुलचा, दही कतला, मटन कषा, चटनी व पापड़ | फिनिश: गुलाब जामुन, आम आइसक्रीम व पान',
+    desc_en: 'Drinks: Litchi-Mint Mocktail, Tea | Starter: Chicken Tikka, Doi Fuchka | Main: Jeera Rice, Kulcha, Doi Katla, Mutton Kosha, Chutney & Papad | Finish: Gulab Jamun, Mango Ice Cream & Paan',
+    price: 420, unit: 'per_plate', veg_type: 'nonveg',
+    badge_bn: 'ড্রিংকস: লিচু-পুদিনা মকটেল, চা | স্টার্টার: চিকেন টিক্কা, দই-ফুচকা | মেইন: জিরা রাইস, কুলচা, কাতলা দই/কালিয়া, মাটন কষা, চাটনি ও পাপড় | ফিনিশ: গুলাব জামুন, আম আইসক্রিম ও মিষ্টি পান',
+    is_ready_made_plate: true, is_active: true, sort_order: 7,
+  },
+  {
+    id: 'NV-04', department_id: 'food', heading_id: 'food-ready_made_plates', code: 'NV-04',
+    title_bn: 'রাজকীয় আমিষ প্লেট (মাটন, চিংড়ি ও ভেটকি)', title_hi: 'शाही मांसाहारी प्लेट (मटन, झींगा व भेटकी)', title_en: 'Royal Non-Veg Plate (Mutton, Prawn & Bhetki)',
+    desc_bn: 'ড্রিংকস: ২টি মকটেল, কফি | স্টার্টার: চিকেন তন্দুরি, পনির টিক্কা, দই-ফুচকা | মেইন: মাটন বিরিয়ানি/বাসন্তী পোলাও, ভেটকি পাতুরি, চিংড়ি মালাইকারি, মাটন রেজালা, চাটনি ও পাপড় | ফিনিশ: নলেন গুড়ের সন্দেশ, প্রিমিয়াম আইসক্রিম ও পান',
+    desc_hi: 'ड्रिंक्स: 2 मॉकटेल, कॉफी | स्टार्टर: चिकन तंदूरी, पनीर टिक्का, दही-फुचका | मेन: मटन बिरयानी, भेटकी पातुरी, चिंगड़ी मलाईकरी, मटन रेज़ाला, चटनी व पापड़ | फिनिश: गुड़ संदेश, आइसक्रीम व पान',
+    desc_en: 'Drinks: 2 Mocktails, Coffee | Starter: Chicken Tandoori, Paneer Tikka, Doi Fuchka | Main: Mutton Biryani/Pulao, Bhetki Paturi, Chingri Malai Curry, Mutton Rezala, Chutney & Papad | Finish: Nolen Gur Sandesh, Ice Cream & Paan',
+    price: 450, unit: 'per_plate', veg_type: 'nonveg',
+    badge_bn: 'ড্রিংকস: ২টি মকটেল, কফি | স্টার্টার: চিকেন তন্দুরি, পনির টিক্কা, দই-ফুচকা | মেইন: মাটন বিরিয়ানি/বাসন্তী পোলাও, ভেটকি পাতুরি, চিংড়ি মালাইকারি, মাটন রেজালা, চাটনি ও পাপড় | ফিনিশ: নলেন গুড়ের সন্দেশ, প্রিমিয়াম আইসক্রিম ও পান',
+    is_ready_made_plate: true, is_active: true, sort_order: 8,
+  },
+];
+
+export function isDayMealCode(codeOrId?: string): boolean {
+  if (!codeOrId) return false;
+  return /^(BF|VL|NL)-\d+/i.test(String(codeOrId).trim());
+}
+
+export function isDayMealItem(
+  item: Pick<RateCardItem, 'id' | 'code' | 'is_day_meal' | 'heading_id'>
+): boolean {
+  return (
+    Boolean(item.is_day_meal) ||
+    item.heading_id === 'food-day_breakfast' ||
+    item.heading_id === 'food-day_veg_lunch' ||
+    item.heading_id === 'food-day_nonveg_lunch' ||
+    isDayMealCode(item.id) ||
+    isDayMealCode(item.code)
+  );
+}
+
+export const DAY_MEAL_HEADING_IDS = [
+  'food-day_breakfast',
+  'food-day_veg_lunch',
+  'food-day_nonveg_lunch',
+] as const;
+
+export const DAY_MEAL_PACKAGES: RateCardItem[] = [
+  // সকালের জলখাবার (২৫–৫০ জন) — VEG
+  {
+    id: 'BF-01', department_id: 'food', heading_id: 'food-day_breakfast', code: 'BF-01',
+    title_bn: 'সাবেকি লুচি ও ছোলার ডাল (বাঙালি)',
+    title_hi: 'पारंपरिक लूची और चना दाल (बंगाली)',
+    title_en: 'Classic Luchi & Cholar Dal (Bengali)',
+    desc_bn: 'লুচি (৪ পিস) • নারকেল-হিংসহ ছোলার ডাল • সাদা আলুর তরকারি • চা | মিষ্টি: রসগোল্লা (১টি) | ২৫–৫০ জনের ব্যাচ',
+    desc_hi: 'लूची (4 पीस) • नारियल-हींग चना दाल • सादा आलू तरकारी • चाय | मिठाई: रसगुल्ला (1 पीस) | 25–50 मेहमानों का बैच',
+    desc_en: 'Luchi (4 pcs) • Coconut-Hing Cholar Dal • White Aloo Tarkari • Tea | Sweet: Rosogolla (1 pc) | 25–50 guests batch',
+    price: 75, unit: 'per_person', veg_type: 'veg',
+    badge_bn: 'লুচি (৪ পিস) • নারকেল-হিংসহ ছোলার ডাল • সাদা আলুর তরকারি • চা | মিষ্টি: রসগোল্লা (১টি) | ২৫–৫০ জনের ব্যাচ',
+    is_day_meal: true, is_active: true, sort_order: 1,
+  },
+  {
+    id: 'BF-02', department_id: 'food', heading_id: 'food-day_breakfast', code: 'BF-02',
+    title_bn: 'কচুরি ও আলুর দম (বাঙালি/সর্বজনীন)',
+    title_hi: 'कचौरी और आलू दम (बंगाली/लोकप्रिय)',
+    title_en: 'Kachori & Aloo Dum (Classic)',
+    desc_bn: 'হিংয়ের কচুরি বা রাধাবল্লভী (৩–৪ পিস) • নিরামিষ আলুর দম • আচার • চা | মিষ্টি: গরম জিলিপি (২ পিস / ১ পোরশন) | ২৫–৫০ জনের ব্যাচ',
+    desc_hi: 'हींग कचौरी या राधाबल्लभी (3–4 पीस) • शाकाहारी आलू दम • अचार • चाय | मिठाई: गरम जलेबी (2 पीस / 1 पोर्शन) | 25–50 मेहमानों का बैच',
+    desc_en: 'Hing Kachori / Radhaballabhi (3–4 pcs) • Veg Aloo Dum • Pickle • Tea | Sweet: Hot Jilipi (2 pcs / 1 portion) | 25–50 guests batch',
+    price: 90, unit: 'per_person', veg_type: 'veg',
+    badge_bn: 'হিংয়ের কচুরি বা রাধাবল্লভী (৩–৪ পিস) • নিরামিষ আলুর দম • আচার • চা | মিষ্টি: গরম জিলিপি (২ পিস / ১ পোরশন) | ২৫–৫০ জনের ব্যাচ',
+    is_day_meal: true, is_active: true, sort_order: 2,
+  },
+  {
+    id: 'BF-03', department_id: 'food', heading_id: 'food-day_breakfast', code: 'BF-03',
+    title_bn: 'উত্তর-ভারতীয় ছোলে-পুরি/ভাটুরে (অবাঙালি)',
+    title_hi: 'उत्तर भारतीय छोले-पूरी/भटूरे',
+    title_en: 'North Indian Chole-Puri / Bhature',
+    desc_bn: 'আজওয়াইন পুরি (৪ পিস) বা ভাটুরে (২ পিস) • চটপটা কাবুলি ছোলে • স্যালাড ও আচার • মসলা চা | মিষ্টি: গোলাপ জামুন বা বেসনের লাড্ডু (১টি) | ২৫–৫০ জনের ব্যাচ',
+    desc_hi: 'अजवाइन पूरी (4 पीस) या भटूरे (2 पीस) • चटपटा काबुली छोले • सलाद व अचार • मसाला चाय | मिठाई: गुलाब जामुन या बेसन लड्डू (1 पीस) | 25–50 मेहमानों का बैच',
+    desc_en: 'Ajwain Puri (4 pcs) or Bhature (2 pcs) • Spiced Chole • Salad & Pickle • Masala Tea | Sweet: Gulab Jamun or Besan Laddu (1 pc) | 25–50 guests batch',
+    price: 100, unit: 'per_person', veg_type: 'veg',
+    badge_bn: 'আজওয়াইন পুরি (৪ পিস) বা ভাটুরে (২ পিস) • চটপটা কাবুলি ছোলে • স্যালাড ও আচার • মসলা চা | মিষ্টি: গোলাপ জামুন বা বেসনের লাড্ডু (১টি) | ২৫–৫০ জনের ব্যাচ',
+    is_day_meal: true, is_active: true, sort_order: 3,
+  },
+  {
+    id: 'BF-04', department_id: 'food', heading_id: 'food-day_breakfast', code: 'BF-04',
+    title_bn: 'সাউথ ইন্ডিয়ান ঘরোয়া নাস্তা (হালকা/সর্বজনীন)',
+    title_hi: 'साउथ इंडियन घरेलू नाश्ता',
+    title_en: 'South Indian Homestyle Breakfast',
+    desc_bn: 'ইডলি (২ পিস) • মেদু বড়া (১ পিস) • সাম্বার ও নারকেল চাটনি • ফিল্টার কফি / চা | মিষ্টি: কালাকাঁদ বা সন্দেশ (১টি) | ২৫–৫০ জনের ব্যাচ',
+    desc_hi: 'इडली (2 पीस) • मेदू वड़ा (1 पीस) • सांभर व नारियल चटनी • फिल्टर कॉफी / चाय | मिठाई: कलाकंद या संदेश (1 पीस) | 25–50 मेहमानों का बैच',
+    desc_en: 'Idli (2 pcs) • Medu Vada (1 pc) • Sambar & Coconut Chutney • Filter Coffee / Tea | Sweet: Kalakand or Sandesh (1 pc) | 25–50 guests batch',
+    price: 110, unit: 'per_person', veg_type: 'veg',
+    badge_bn: 'ইডলি (২ পিস) • মেদু বড়া (১ পিস) • সাম্বার ও নারকেল চাটনি • ফিল্টার কফি / চা | মিষ্টি: কালাকাঁদ বা সন্দেশ (১টি) | ২৫–৫০ জনের ব্যাচ',
+    is_day_meal: true, is_active: true, sort_order: 4,
+  },
+
+  // দুপুরের নিরামিষ খাবার (২৫–৫০ জন) — VEG
+  {
+    id: 'VL-01', department_id: 'food', heading_id: 'food-day_veg_lunch', code: 'VL-01',
+    title_bn: 'সাবেকি নিরামিষ থালি (সাধারণ ঘরোয়া)',
+    title_hi: 'पारंपरिक शाकाहारी थाली (घरेलू)',
+    title_en: 'Classic Homestyle Veg Thali',
+    desc_bn: 'গরম ভাত • সোনা মুগ ডাল • ঝুরি আলু ও বেগুন ভাজা • পাঁচমিশালি/পটল-আলু তরকারি • টমেটো-খেজুর চাটনি • পাঁপড় • ১টি মিষ্টি • জল ও নুন ও লেবু ও স্যালাড | ২৫–৫০ জনের ব্যাচ',
+    desc_hi: 'गरम भात • सोना मूंग दाल • झूरी आलू व बैंगन भाजा • मौसमी सब्ज़ी • टमाटर-खजूर चटनी • पापड़ • 1 मिठाई • पानी, नमक, नींबू व सलाद | 25–50 मेहमानों का बैच',
+    desc_en: 'Steamed Rice • Sona Moong Dal • Jhuri Aloo & Begun Bhaja • Mix Veg / Potol-Aloo • Tomato-Date Chutney • Papad • 1 Sweet • Water, Salt, Lemon & Salad | 25–50 guests batch',
+    price: 150, unit: 'per_person', veg_type: 'veg',
+    badge_bn: 'গরম ভাত • সোনা মুগ ডাল • ঝুরি আলু ও বেগুন ভাজা • পাঁচমিশালি/পটল-আলু তরকারি • টমেটো-খেজুর চাটনি • পাঁপড় • ১টি মিষ্টি • জল ও নুন ও লেবু ও স্যালাড | ২৫–৫০ জনের ব্যাচ',
+    is_day_meal: true, is_active: true, sort_order: 1,
+  },
+  {
+    id: 'VL-02', department_id: 'food', heading_id: 'food-day_veg_lunch', code: 'VL-02',
+    title_bn: 'মাঙ্গলিক বাঙালি নিরামিষ ভোজ (বাঙালি সাত্ত্বিক)',
+    title_hi: 'मांगलिक बंगाली सात्विक शाकाहारी भोज',
+    title_en: 'Auspicious Bengali Sattvik Veg Feast',
+    desc_bn: 'সুগন্ধি ভাত • শুক্তো • ভেজ মুগ ডাল • পটল ও আলু ভাজা • ধোকার ডালনা (বা ছানার ডালনা) • আমের চাটনি • পাঁপড় • মিষ্টি (১টি) • জল ও নুন ও লেবু ও স্যালাড (পেঁয়াজ-রসুন ছাড়া করা যাবে) | ২৫–৫০ জনের ব্যাচ',
+    desc_hi: 'सुगंधित चावल • शुक्तो • वेज मूंग दाल • परवल-आलू भाजा • धोका/छैना डालना • आम चटनी • पापड़ • 1 मिठाई • पानी, नमक, नींबू व सलाद (बिना प्याज-लहसुन संभव) | 25–50 मेहमानों का बैच',
+    desc_en: 'Fragrant Rice • Shukto • Veg Moong Dal • Potol & Aloo Bhaja • Dhokar/Chhanar Dalna • Mango Chutney • Papad • 1 Sweet • Water, Salt, Lemon & Salad (No-onion/garlic option) | 25–50 guests batch',
+    price: 180, unit: 'per_person', veg_type: 'veg',
+    badge_bn: 'সুগন্ধি ভাত • শুক্তো • ভেজ মুগ ডাল • পটল ও আলু ভাজা • ধোকার ডালনা (বা ছানার ডালনা) • আমের চাটনি • পাঁপড় • মিষ্টি (১টি) • জল ও নুন ও লেবু ও স্যালাড (পেঁয়াজ-রসুন ছাড়া করা যাবে) | ২৫–৫০ জনের ব্যাচ',
+    is_day_meal: true, is_active: true, sort_order: 2,
+  },
+  {
+    id: 'VL-03', department_id: 'food', heading_id: 'food-day_veg_lunch', code: 'VL-03',
+    title_bn: 'উত্তর-ভারতীয় নিরামিষ থালি (অবাঙালি ঘরোয়া)',
+    title_hi: 'उत्तर भारतीय शाकाहारी थाली (घरेलू)',
+    title_en: 'North Indian Homestyle Veg Thali',
+    desc_bn: 'জিরা রাইস • তন্দুরি রুটি/ফুলকা (২ পিস) • ডাল তড়কা (বা অড়হর ডাল) • মিক্সড ভেজ • পনির বাটার মসলা (বা মটর পনির) • রায়তা ও আচার ও পাঁপড় • গুলাব জামুন (১টি) • জল ও স্যালাড | ২৫–৫০ জনের ব্যাচ',
+    desc_hi: 'जीरा राइस • तंदूरी रोटी/फुल्का (2 पीस) • दाल तड़का • मिक्स वेज • पनीर बटर मसाला • रायता, अचार व पापड़ • गुलाब जामुन (1 पीस) • पानी व सलाद | 25–50 मेहमानों का बैच',
+    desc_en: 'Jeera Rice • Tandoori Roti/Phulka (2 pcs) • Dal Tadka • Mixed Veg • Paneer Butter Masala • Raita, Pickle & Papad • Gulab Jamun (1 pc) • Water & Salad | 25–50 guests batch',
+    price: 200, unit: 'per_person', veg_type: 'veg',
+    badge_bn: 'জিরা রাইস • তন্দুরি রুটি/ফুলকা (২ পিস) • ডাল তড়কা (বা অড়হর ডাল) • মিক্সড ভেজ • পনির বাটার মসলা (বা মটর পনির) • রায়তা ও আচার ও পাঁপড় • গুলাব জামুন (১টি) • জল ও স্যালাড | ২৫–৫০ জনের ব্যাচ',
+    is_day_meal: true, is_active: true, sort_order: 3,
+  },
+  {
+    id: 'VL-04', department_id: 'food', heading_id: 'food-day_veg_lunch', code: 'VL-04',
+    title_bn: 'উৎসব স্পেশাল নিরামিষ প্লেট (স্পেশাল নিরামিষ)',
+    title_hi: 'उत्सव स्पेशल शाकाहारी प्लेट',
+    title_en: 'Festive Special Pure Veg Plate',
+    desc_bn: 'বাসন্তী পোলাও • লুচি (২ পিস) • কাজু-কিশমিশ ছোলার ডাল • আলু পোস্ত • শাহী পনির বা পনির ডালনা • প্লাস্টিক/আমের চাটনি • পাঁপড় • মিষ্টি দই ও ১টি রসগোল্লা • জল ও নুন ও লেবু ও স্যালাড | ২৫–৫০ জনের ব্যাচ',
+    desc_hi: 'बासंती पुलाव • लूची (2 पीस) • काजू-किशमिश चना दाल • आलू पोस्तो • शाही पनीर • चटनी • पापड़ • मीठा दही व 1 रसगुल्ला • पानी, नमक, नींबू व सलाद | 25–50 मेहमानों का बैच',
+    desc_en: 'Basanti Pulao • Luchi (2 pcs) • Cashew-Raisin Cholar Dal • Aloo Posto • Shahi Paneer • Chutney • Papad • Mishti Doi & 1 Rosogolla • Water, Salt, Lemon & Salad | 25–50 guests batch',
+    price: 230, unit: 'per_person', veg_type: 'veg',
+    badge_bn: 'বাসন্তী পোলাও • লুচি (২ পিস) • কাজু-কিশমিশ ছোলার ডাল • আলু পোস্ত • শাহী পনির বা পনির ডালনা • প্লাস্টিক/আমের চাটনি • পাঁপড় • মিষ্টি দই ও ১টি রসগোল্লা • জল ও নুন ও লেবু ও স্যালাড | ২৫–৫০ জনের ব্যাচ',
+    is_day_meal: true, is_active: true, sort_order: 4,
+  },
+
+  // দুপুরের আমিষ খাবার (২৫–৫০ জন) — NON_VEG
+  {
+    id: 'NL-01', department_id: 'food', heading_id: 'food-day_nonveg_lunch', code: 'NL-01',
+    title_bn: 'ঘরোয়া মাছ-ভাত লাঞ্চ (বাঙালি ক্লাসিক)',
+    title_hi: 'घरेलू मछली-भात लंच (बंगाली क्लासिक)',
+    title_en: 'Homestyle Fish & Rice Lunch (Bengali Classic)',
+    desc_bn: 'গরম ভাত • মুগ/মসুর ডাল • ঝুরি আলু ও বেগুন/পটল ভাজা • ঘরোয়া সবজি • রুই বা কাতলা মাছের কালিয়া / পাতলা ঝোল (১ পিস) • চাটনি • পাঁপড় • ১টি মিষ্টি • জল ও নুন ও লেবু ও স্যালাড | ২৫–৫০ জনের ব্যাচ',
+    desc_hi: 'गरम भात • मूंग/मसूर दाल • झूरी आलू व भाजा • घरेलू सब्ज़ी • रोहू/कतला मछली कालिया या झोल (1 पीस) • चटनी • पापड़ • 1 मिठाई • पानी, नमक, नींबू व सलाद | 25–50 मेहमानों का बैच',
+    desc_en: 'Steamed Rice • Moong/Masoor Dal • Jhuri Aloo & Bhaja • Homestyle Veg • Rui/Katla Fish Kalia or Light Curry (1 pc) • Chutney • Papad • 1 Sweet • Water, Salt, Lemon & Salad | 25–50 guests batch',
+    price: 220, unit: 'per_person', veg_type: 'nonveg',
+    badge_bn: 'গরম ভাত • মুগ/মসুর ডাল • ঝুরি আলু ও বেগুন/পটল ভাজা • ঘরোয়া সবজি • রুই বা কাতলা মাছের কালিয়া / পাতলা ঝোল (১ পিস) • চাটনি • পাঁপড় • ১টি মিষ্টি • জল ও নুন ও লেবু ও স্যালাড | ২৫–৫০ জনের ব্যাচ',
+    is_day_meal: true, is_active: true, sort_order: 1,
+  },
+  {
+    id: 'NL-02', department_id: 'food', heading_id: 'food-day_nonveg_lunch', code: 'NL-02',
+    title_bn: 'ঘরোয়া চিকেন উৎসব লাঞ্চ (সর্বজনীন)',
+    title_hi: 'घरेलू चिकन उत्सव लंच',
+    title_en: 'Homestyle Chicken Festive Lunch',
+    desc_bn: 'গরম ভাত (বা জিরা রাইস) • ডাল ফোড়ন • আলু ভাজা ও সবজি তরকারি • চিকেন কষা বা ঘরোয়া চিকেন কারি (২ পিস) • চাটনি • পাঁপড় • মিষ্টি দই বা ১টি মিষ্টি • জল ও নুন ও লেবু ও স্যালাড | ২৫–৫০ জনের ব্যাচ',
+    desc_hi: 'गरम भात (या जीरा राइस) • दाल • आलू भाजा व सब्ज़ी • चिकन कषा या घरेलू करी (2 पीस) • चटनी • पापड़ • मीठा दही या 1 मिठाई • पानी, नमक, नींबू व सलाद | 25–50 मेहमानों का बैच',
+    desc_en: 'Steamed / Jeera Rice • Dal • Aloo Bhaja & Veg Curry • Chicken Kosha or Homestyle Curry (2 pcs) • Chutney • Papad • Mishti Doi or 1 Sweet • Water, Salt, Lemon & Salad | 25–50 guests batch',
+    price: 250, unit: 'per_person', veg_type: 'nonveg',
+    badge_bn: 'গরম ভাত (বা জিরা রাইস) • ডাল ফোড়ন • আলু ভাজা ও সবজি তরকারি • চিকেন কষা বা ঘরোয়া চিকেন কারি (২ পিস) • চাটনি • পাঁপড় • মিষ্টি দই বা ১টি মিষ্টি • জল ও নুন ও লেবু ও স্যালাড | ২৫–৫০ জনের ব্যাচ',
+    is_day_meal: true, is_active: true, sort_order: 2,
+  },
+  {
+    id: 'NL-03', department_id: 'food', heading_id: 'food-day_nonveg_lunch', code: 'NL-03',
+    title_bn: 'মাছ ও চিকেন কম্বো ভোজ (বাঙালি কম্বো)',
+    title_hi: 'मछली और चिकन कॉम्बो भोज (बंगाली)',
+    title_en: 'Fish & Chicken Combo Feast',
+    desc_bn: 'সরু ভাত বা বাসন্তী পোলাও • মাছের মাথার মুগ ডাল • বেগুন/পটল ভাজা • কাতলা মাছের কালিয়া/সর্ষে (১ পিস) • চিকেন কষা (২ পিস) • চাটনি • পাঁপড় • ১টি মিষ্টি ও দই • জল ও নুন ও লেবু ও স্যালাড | ২৫–৫০ জনের ব্যাচ',
+    desc_hi: 'चावल या बासंती पुलाव • मछली सिर मूंग दाल • भाजा • कतला कालिया/सरसों (1 पीस) • चिकन कषा (2 पीस) • चटनी • पापड़ • 1 मिठाई व दही • पानी, नमक, नींबू व सलाद | 25–50 मेहमानों का बैच',
+    desc_en: 'Fine Rice or Basanti Pulao • Muri Ghonto / Fish-Head Dal • Bhaja • Katla Kalia/Sorshe (1 pc) • Chicken Kosha (2 pcs) • Chutney • Papad • 1 Sweet & Doi • Water, Salt, Lemon & Salad | 25–50 guests batch',
+    price: 290, unit: 'per_person', veg_type: 'nonveg',
+    badge_bn: 'সরু ভাত বা বাসন্তী পোলাও • মাছের মাথার মুগ ডাল • বেগুন/পটল ভাজা • কাতলা মাছের কালিয়া/সর্ষে (১ পিস) • চিকেন কষা (২ পিস) • চাটনি • পাঁপড় • ১টি মিষ্টি ও দই • জল ও নুন ও লেবু ও স্যালাড | ২৫–৫০ জনের ব্যাচ',
+    is_day_meal: true, is_active: true, sort_order: 3,
+  },
+  {
+    id: 'NL-04', department_id: 'food', heading_id: 'food-day_nonveg_lunch', code: 'NL-04',
+    title_bn: 'মাটন-মাছ ঘরোয়া মহাভোজ (স্পেশাল ভোজ)',
+    title_hi: 'मटन-मछली घरेलू महाभोज (स्पेशल)',
+    title_en: 'Mutton & Fish Grand Homestyle Feast',
+    desc_bn: 'গরম ভাত (বা পোলাও) • সোনা মুগ ডাল • ঝুরি আলু ভাজা ও শুক্তো/সবজি • কাতলা বা পাবদা মাছ (১ পিস) • পাঁঠার মাংসের ঝোল / মাটন কষা (২–৩ পিস) • চাটনি • পাঁপড় • মিষ্টি দই ও ১টি মিষ্টি • জল ও নুন ও লেবু ও স্যালাড | ২৫–৫০ জনের ব্যাচ',
+    desc_hi: 'गरम भात (या पुलाव) • सोना मूंग दाल • झूरी आलू भाजा व शुक्तो/सब्ज़ी • कतला या पाबदा (1 पीस) • मटन झोल / कषा (2–3 पीस) • चटनी • पापड़ • मीठा दही व 1 मिठाई • पानी, नमक, नींबू व सलाद | 25–50 मेहमानों का बैच',
+    desc_en: 'Steamed Rice or Pulao • Sona Moong Dal • Jhuri Aloo & Shukto/Veg • Katla or Pabda Fish (1 pc) • Mutton Jhol / Kosha (2–3 pcs) • Chutney • Papad • Mishti Doi & 1 Sweet • Water, Salt, Lemon & Salad | 25–50 guests batch',
+    price: 330, unit: 'per_person', veg_type: 'nonveg',
+    badge_bn: 'গরম ভাত (বা পোলাও) • সোনা মুগ ডাল • ঝুরি আলু ভাজা ও শুক্তো/সবজি • কাতলা বা পাবদা মাছ (১ পিস) • পাঁঠার মাংসের ঝোল / মাটন কষা (২–৩ পিস) • চাটনি • পাঁপড় • মিষ্টি দই ও ১টি মিষ্টি • জল ও নুন ও লেবু ও স্যালাড | ২৫–৫০ জনের ব্যাচ',
+    is_day_meal: true, is_active: true, sort_order: 4,
+  },
+];
+
+export const NON_FOOD_ITEMS: RateCardItem[] = [
+  // DECOR — Pandal (No hall/venue rental items)
   {
     id: 'DC-03', department_id: 'decor', heading_id: 'decor-pandal', code: 'VD-201',
     title_bn: 'সাবেকি ড্র্যাপারি ও কাপড়ের প্যান্ডেল', title_hi: 'पारंपरिक ड्रेपरी पंडाल', title_en: 'Classic Fabric Drapery Pandal',
@@ -223,7 +704,7 @@ const NON_FOOD_ITEMS: RateCardItem[] = [
   {
     id: 'DC-09', department_id: 'decor', heading_id: 'decor-lights', code: 'VD-501',
     title_bn: 'চন্দননগর থিম গেট ও ফেয়ারি লাইটিং', title_hi: 'चंदननगर थिम गेट व फेयरी लाइट', title_en: 'Chandannagar Theme Gate & Fairy Lights',
-    desc_bn: 'বাড়ি, রাস্তা ও হলের সম্মুখভাগে রঙিন আলোর সজ্জা', desc_hi: 'घर व हॉल के बाहर आकर्षक लाइटिंग', desc_en: 'Iconic Chandannagar illuminated panels & warm canopy lights',
+    desc_bn: 'বাড়ি, রাস্তা ও অনুষ্ঠানের সম্মুখভাগে রঙিন আলোর সজ্জা', desc_hi: 'घर व कार्यक्रम स्थल के बाहर आकर्षक लाइटिंग', desc_en: 'Iconic Chandannagar illuminated panels & warm canopy lights',
     price: 26000, unit: 'per_day', is_active: true, sort_order: 1,
   },
   {
@@ -242,7 +723,7 @@ const NON_FOOD_ITEMS: RateCardItem[] = [
   {
     id: 'DC-12', department_id: 'decor', heading_id: 'decor-sound', code: 'VD-602',
     title_bn: 'সাইলেন্ট জেনারেটর (DG) ব্যাকআপ', title_hi: 'साइलेंट जनरेटर (DG) बैकअप', title_en: 'Silent Diesel Generator Backup (15–30 kVA)',
-    desc_bn: 'জ্বালানি ও অপারেটরসহ নিরবচ্ছিন্ন বিদ্যুৎ ব্যাকআপ', desc_hi: 'ऑपरेटर व ईंधन सहित बैकअप', desc_en: 'Continuous power backup for lights, AC & sound',
+    desc_bn: 'জ্বালানি ও অপারেটরসহ নিরবচ্ছিন্ন বিদ্যুৎ ব্যাকআপ', desc_hi: 'ऑपरेटर व ईंधन सहित बैकअप', desc_en: 'Continuous power backup for lights, fans & sound',
     price: 12000, unit: 'per_day', is_active: true, sort_order: 2,
   },
 
@@ -417,7 +898,7 @@ const NON_FOOD_ITEMS: RateCardItem[] = [
   {
     id: 'OT-03', department_id: 'others', heading_id: 'others-cars', code: 'OT-202',
     title_bn: 'অতিথিদের এসি ট্র্যাভেলার (১৭–২০ সিট)', title_hi: 'मेहमान एसी ट्रैवलर (17–20 सीट)', title_en: 'Guest AC Tempo Traveller (17–20 Seats)',
-    desc_bn: 'স্টেশন/বিমানবন্দর থেকে হল পর্যন্ত যাতায়াত সুবিধা', desc_hi: 'हॉल तक आसान आने-जाने के लिए', desc_en: 'Comfortable group transfers across Kolkata',
+    desc_bn: 'স্টেশন/বিমানবন্দর থেকে অনুষ্ঠানস্থল পর্যন্ত যাতায়াত সুবিধা', desc_hi: 'कार्यक्रम स्थल तक आसान आने-जाने के लिए', desc_en: 'Comfortable group transfers across Kolkata',
     price: 6500, unit: 'per_day', is_active: true, sort_order: 2,
   },
   // OTHERS — Staff
@@ -443,7 +924,7 @@ const NON_FOOD_ITEMS: RateCardItem[] = [
   {
     id: 'OT-07', department_id: 'others', heading_id: 'others-packages', code: 'PK-603',
     title_bn: 'গ্র্যান্ড রয়্যাল বিয়ে কম্বো (৩৫০ জন)', title_hi: 'भव्य रॉयल विवाह कॉम्बो (350 मेहमान)', title_en: 'Grand Royal Wedding Combo (350 Guests)',
-    desc_bn: 'এসি হল, লাক্সারি ক্যাটারিং, ড্রোন ভিডিও, এয়ারব্রাশ সাজ ও তত্ত্ব সজ্জা', desc_hi: 'एसी हॉल, शाही भोजन, ड्रोन, मेकअप व तत्व सज्जा', desc_en: 'Full-scale royal Kolkata wedding managed end-to-end',
+    desc_bn: 'রাজকীয় সাজ ও ব্যবস্থাপনা, লাক্সারি ক্যাটারিং, ড্রোন ভিডিও, এয়ারব্রাশ সাজ ও তত্ত্ব সজ্জা', desc_hi: 'शाही सजावट व व्यवस्था, भोजन, ड्रोन, मेकअप व तत्व सज्जा', desc_en: 'Full-scale royal Kolkata wedding decor & catering managed end-to-end',
     price: 685000, unit: 'flat', badge_bn: 'প্রিমিয়াম', badge_hi: 'प्रीमियम', badge_en: 'Royal', is_active: true, sort_order: 3,
   },
 ];
@@ -452,7 +933,53 @@ export function buildDefaultDynamicCatalog(): DynamicCatalogState {
   return {
     departments: DEMO_DEPARTMENTS,
     headings: DEMO_HEADINGS,
-    items: [...FOOD_ITEMS, ...NON_FOOD_ITEMS],
+    items: [...DAY_MEAL_PACKAGES, ...READY_MADE_PLATES, ...FOOD_ITEMS, ...NON_FOOD_ITEMS],
+    fishMatrix: DEFAULT_FISH_MATRIX,
+    defaultInclusions: DEFAULT_INCLUSIONS,
     lastSavedIST: getNowISTTimestamp(),
   };
 }
+
+function mapHeadingToLegacyCourse(headingId: string): MenuCourseKey {
+  if (headingId.includes('evening_starters')) return 'starters';
+  if (headingId.includes('default_inclusions')) return 'salads';
+  if (headingId.includes('rice_pulao') || headingId.includes('breads')) return 'rice_breads';
+  if (
+    headingId.includes('dal') ||
+    headingId.includes('paneer') ||
+    headingId.includes('kofta') ||
+    headingId.includes('special_veg') ||
+    headingId.includes('chana_stuffed')
+  ) {
+    return 'dal_veg';
+  }
+  if (headingId.includes('mutton') || headingId.includes('chicken') || headingId.includes('egg')) {
+    return 'fish_meat';
+  }
+  if (headingId.includes('chutney') || headingId.includes('papad')) return 'chutney_papad';
+  if (headingId.includes('sweets') || headingId.includes('desserts')) return 'desserts';
+  if (headingId.includes('paan')) return 'paan_refreshers';
+  if (headingId.includes('south_indian') || headingId.includes('noodles_pasta')) {
+    return 'live_counters';
+  }
+  return 'dal_veg';
+}
+
+export function convertDynamicFoodToMenuItems(catalog: DynamicCatalogState): MenuItem[] {
+  return catalog.items
+    .filter((i) => i.department_id === 'food' && i.is_active && !isDayMealItem(i))
+    .map((i) => ({
+      id: i.id,
+      course: mapHeadingToLegacyCourse(i.heading_id),
+      veg_type: i.veg_type === 'nonveg' ? 'nonveg' : 'veg',
+      name_bn: i.title_bn,
+      name_hi: i.title_hi,
+      name_en: i.title_en,
+      description_bn: i.desc_bn || (i.is_auto_included ? 'বিনামূল্যে অন্তর্ভুক্ত' : i.code),
+      description_hi: i.desc_hi || '',
+      description_en: i.desc_en || i.code,
+      rate_per_plate: i.price,
+      is_active: i.is_active,
+    }));
+}
+

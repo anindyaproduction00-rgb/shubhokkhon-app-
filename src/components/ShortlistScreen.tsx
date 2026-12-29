@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ArrowLeft, Edit3, Heart, Info, UtensilsCrossed, X } from 'lucide-react';
+import { ArrowLeft, Edit3, FileSpreadsheet, Heart, Info, UtensilsCrossed, X } from 'lucide-react';
 import { UI_TEXT, pickText } from '../i18n/translations';
 import type {
   AppSettings,
@@ -26,6 +26,7 @@ interface ShortlistScreenProps {
   onEditCustomMenu: (item: ShortlistItem) => void;
   onRemoveItem: (code: string) => void;
   onUpdateNote: (code: string, note: string) => void;
+  onOpenSelectionSheet?: () => void;
   onProceedToBooking: () => void;
 }
 
@@ -38,6 +39,7 @@ export function ShortlistScreen({
   onEditCustomMenu,
   onRemoveItem,
   onUpdateNote,
+  onOpenSelectionSheet,
   onProceedToBooking,
 }: ShortlistScreenProps) {
   const t = UI_TEXT[lang];
@@ -59,7 +61,7 @@ export function ShortlistScreen({
 
   if (shortlist.length === 0) {
     return (
-      <div className="space-y-4 pb-28">
+      <div className="space-y-4 pb-32">
         <button
           type="button"
           onClick={onBackHome}
@@ -73,7 +75,7 @@ export function ShortlistScreen({
           <div className="w-16 h-16 mx-auto rounded-full bg-[#FBF1E4] border border-[#E5C99E] text-[#8B1E2D] flex items-center justify-center">
             <Heart className="w-8 h-8" />
           </div>
-          <h2 className="text-[20px] font-bold text-[#2B211E]">{t.emptyShortlistTitle}</h2>
+          <h2 className="text-[20px] font-bold text-[#0D254C]">{t.emptyShortlistTitle}</h2>
           <p className="text-[15px] text-[#6E5D57] max-w-sm mx-auto">{t.emptyShortlistSub}</p>
           <button
             type="button"
@@ -88,7 +90,7 @@ export function ShortlistScreen({
   }
 
   return (
-    <div className="space-y-4 pb-28">
+    <div className="space-y-4 pb-32">
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
@@ -98,7 +100,7 @@ export function ShortlistScreen({
           <ArrowLeft className="w-5 h-5" />
           {t.home}
         </button>
-        <h2 className="text-[20px] font-bold text-[#2B211E] truncate">{t.shortlist}</h2>
+        <h2 className="text-[20px] font-bold text-[#0D254C] truncate">{t.shortlist}</h2>
         <span className="text-[14px] font-bold text-[#8B1E2D]">
           {formatINR(estSubtotal, lang)}
         </span>
@@ -156,7 +158,7 @@ export function ShortlistScreen({
                             <span className="text-[12px] font-bold text-[#8B1E2D] bg-[#FBF1E4] px-1.5 py-0.5 rounded">
                               {item.code}
                             </span>
-                            <h4 className="mt-1 text-[16px] font-bold text-[#2B211E] leading-snug">
+                            <h4 className="mt-1 text-[16px] font-bold text-[#0D254C] leading-snug">
                               {title}
                             </h4>
                             <p className="text-[15.5px] font-bold text-[#8B1E2D]">
@@ -178,7 +180,7 @@ export function ShortlistScreen({
                       {item.customMenu && (
                         <div className="rounded-xl bg-[#FFF9F2] border border-[#E5C99E] p-3 space-y-2 text-[13.5px]">
                           <div className="flex items-center justify-between gap-2">
-                            <div className="inline-flex items-center gap-1.5 font-bold text-[#2B211E]">
+                            <div className="inline-flex items-center gap-1.5 font-bold text-[#0D254C]">
                               <DietaryDot type={item.customMenu.dietaryMode} size={14} />
                               <span>
                                 {toLocalDigits(item.customMenu.dishesSnapshot.length, lang)}{' '}
@@ -225,6 +227,23 @@ export function ShortlistScreen({
           );
         })}
       </div>
+
+      {onOpenSelectionSheet && (
+        <button
+          type="button"
+          onClick={onOpenSelectionSheet}
+          className="w-full min-h-[50px] px-5 rounded-2xl bg-[#FBF1E4] border-2 border-[#C89B3C] text-[#8B1E2D] text-[15.5px] font-bold inline-flex items-center justify-center gap-2"
+        >
+          <FileSpreadsheet className="w-5 h-5" />
+          <span>
+            {lang === 'bn'
+              ? 'তাজা সিলেকশন ও এস্টিমেট শিট দেখুন / PDF'
+              : lang === 'hi'
+              ? 'एस्टिमेट शीट देखें / PDF'
+              : 'Open Fresh Selection & Estimate Sheet'}
+          </span>
+        </button>
+      )}
 
       <button
         type="button"

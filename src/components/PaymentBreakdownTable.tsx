@@ -23,7 +23,7 @@ export function PaymentBreakdownTable({
     >
       <div className="flex justify-between">
         <span className="text-[#6E5D57]">{t.subtotalLabel}</span>
-        <span className="font-semibold text-[#2B211E]">{formatINR(breakdown.subtotal, lang)}</span>
+        <span className="font-semibold text-[#0D254C]">{formatINR(breakdown.subtotal, lang)}</span>
       </div>
       {breakdown.discount > 0 && (
         <div className="flex justify-between">
@@ -33,7 +33,7 @@ export function PaymentBreakdownTable({
           </span>
         </div>
       )}
-      <div className="flex justify-between border-t border-[#DFCBB3] pt-1.5 font-bold text-[#2B211E]">
+      <div className="flex justify-between border-t border-[#DFCBB3] pt-1.5 font-bold text-[#0D254C]">
         <span>{t.finalTotalLabel}</span>
         <span className="text-[#8B1E2D]">{formatINR(breakdown.finalTotal, lang)}</span>
       </div>
@@ -51,7 +51,7 @@ export function PaymentBreakdownTable({
       </div>
       <div className="flex justify-between border-t border-[#C89B3C]/60 pt-1.5">
         <span className="text-[#6E5D57]">{t.dueAtEndLabel}</span>
-        <span className="font-bold text-[#2B211E]">
+        <span className="font-bold text-[#0D254C]">
           {formatINR(breakdown.dueAtEnd, lang)}
         </span>
       </div>

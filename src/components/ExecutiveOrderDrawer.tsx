@@ -220,7 +220,7 @@ export function ExecutiveOrderDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#2B211E]/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-[#0D254C]/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
       <div
@@ -320,7 +320,7 @@ export function ExecutiveOrderDrawer({
                 <button
                   type="button"
                   onClick={() => onOpenReceipt(booking)}
-                  className="min-h-[44px] px-3.5 rounded-xl bg-white border border-[#DFCBB3] text-[#2B211E] text-[14px] font-bold inline-flex items-center gap-1"
+                  className="min-h-[44px] px-3.5 rounded-xl bg-white border border-[#DFCBB3] text-[#0D254C] text-[14px] font-bold inline-flex items-center gap-1"
                 >
                   <FileText className="w-4 h-4" />
                   Receipt

@@ -1,14 +1,23 @@
 import React, { useMemo, useState } from 'react';
 import {
+  CheckCircle2,
+  CheckSquare,
   ChevronDown,
   ChevronUp,
-  Home as HomeIcon,
+  Coffee,
+  FileSpreadsheet,
+  Fish,
+  Info,
   Minus,
+  PackageCheck,
   Plus,
   Printer,
   ShoppingBag,
   Sparkles,
+  Square,
+  Sun,
   Video,
+  X,
 } from 'lucide-react';
 import {
   BRAND_NAMES,
@@ -36,15 +45,32 @@ import {
   normalizeDriveImageUrl,
   normalizeYouTubeEmbedUrl,
 } from '../utils/media';
+import {
+  DAY_MEAL_HEADING_IDS,
+  DEFAULT_FISH_MATRIX,
+  DEFAULT_INCLUSIONS,
+  isDayMealCode,
+  isDayMealItem,
+} from '../data/demoCatalog';
 import { ShubhokkhonLogo } from './ShubhokkhonLogo';
 
 interface MenuCardViewProps {
   lang: Language;
   settings: AppSettings;
   catalog: DynamicCatalogState;
+  catalogSource?: 'google_sheet' | 'local';
   initialDeptId?: string;
   shortlist: ShortlistItem[];
   onUpdateShortlistItem: (item: RateCardItem, dept: RateCardDepartment, qty: number) => void;
+  onToggleFoodShortlistItem?: (item: RateCardItem, headingTitle: string) => void;
+  onAddFishMatrixItem?: (entry: {
+    code: string;
+    fishName: string;
+    cookStyle: string;
+    price: number;
+  }) => void;
+  onRemoveShortlistCode?: (code: string) => void;
+  onOpenSelectionSheet?: (guestCount?: number) => void;
   onSaveFoodMenuPlate?: (selection: CustomMenuSelection) => void;
   onGoToShortlist?: () => void;
   onBack?: () => void;
@@ -56,12 +82,16 @@ export function MenuCardView({
   lang,
   settings,
   catalog,
+  catalogSource = 'local',
   initialDeptId,
   shortlist,
   onUpdateShortlistItem,
+  onToggleFoodShortlistItem,
+  onAddFishMatrixItem,
+  onRemoveShortlistCode,
+  onOpenSelectionSheet,
   onSaveFoodMenuPlate,
   onGoToShortlist,
-  onBack,
   compact = false,
 }: MenuCardViewProps) {
   const activeDepts = useMemo(
@@ -84,9 +114,32 @@ export function MenuCardView({
     existingFoodMenu?.dietaryMode || 'nonveg'
   );
   const [nonVegSubFilter, setNonVegSubFilter] = useState<'all' | 'nonveg_only'>('all');
-  const [guestCount, setGuestCount] = useState<number>(existingFoodMenu?.guestCount || 200);
+  const [guestCount, setGuestCount] = useState<number>(
+    Math.max(150, existingFoodMenu?.guestCount || 150)
+  );
   const [selectedDishIds, setSelectedDishIds] = useState<Set<string>>(
     () => new Set(existingFoodMenu?.selectedDishIds || [])
+  );
+
+  // 9×9 Fish Matrix state (Non-Veg only)
+  const fishMatrix = catalog.fishMatrix?.fishes?.length
+    ? catalog.fishMatrix
+    : DEFAULT_FISH_MATRIX;
+  const defaultInclusions = catalog.defaultInclusions?.length
+    ? catalog.defaultInclusions
+    : DEFAULT_INCLUSIONS;
+
+  const [selectedFishIdx, setSelectedFishIdx] = useState<number>(0);
+  const [selectedStyleIdx, setSelectedStyleIdx] = useState<number>(0);
+
+  const activeFishName = fishMatrix.fishes[selectedFishIdx] || fishMatrix.fishes[0];
+  const activeStyleName = fishMatrix.styles[selectedStyleIdx] || fishMatrix.styles[0];
+  const activeFishPrice =
+    fishMatrix.rates[activeFishName]?.[selectedStyleIdx] ?? 0;
+
+  const selectedFishShortlistItems = useMemo(
+    () => shortlist.filter((s) => Boolean(s.fishName && s.cookStyle)),
+    [shortlist]
   );
 
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
@@ -96,7 +149,136 @@ export function MenuCardView({
     activeDepts.find((d) => d.id === selectedDeptId) || activeDepts[0];
   const isFoodDept = Boolean(currentDept?.is_catering || currentDept?.id === 'food');
 
-  // Map shortlist quantities by item code for non-food departments
+  const isReadyMadePlateItem = (item: RateCardItem): boolean =>
+    Boolean(item.is_ready_made_plate) ||
+    item.heading_id === 'food-ready_made_plates' ||
+    /^(PV|NV)-0\d$/i.test(item.id);
+
+  const readyMadePlateHeading = useMemo(
+    () =>
+      catalog.headings.find(
+        (h) => h.department_id === 'food' && (h.id === 'food-ready_made_plates' || h.title_bn.startsWith('রেডিমেড প্লেট'))
+      ),
+    [catalog.headings]
+  );
+
+  const allReadyMadePlates = useMemo(
+    () =>
+      [...catalog.items]
+        .filter((i) => i.department_id === 'food' && i.is_active && isReadyMadePlateItem(i))
+        .sort((a, b) => a.sort_order - b.sort_order),
+    [catalog.items]
+  );
+
+  const visibleReadyMadePlates = useMemo(
+    () =>
+      allReadyMadePlates.filter((i) => {
+        if (dietaryMode === 'veg') return i.veg_type !== 'nonveg';
+        if (nonVegSubFilter === 'nonveg_only') return i.veg_type === 'nonveg';
+        return true;
+      }),
+    [allReadyMadePlates, dietaryMode, nonVegSubFilter]
+  );
+
+  const clampDayMealQty = (val: number) =>
+    Math.min(50, Math.max(25, Math.round(Number.isFinite(val) ? val : 25)));
+
+  const dayMealSections = useMemo(() => {
+    const groups: {
+      id: string;
+      title_bn: string;
+      title_hi: string;
+      title_en: string;
+      vegOnly: boolean;
+      nonVegOnly: boolean;
+      items: RateCardItem[];
+    }[] = [
+      {
+        id: 'food-day_breakfast',
+        title_bn: 'সকালের জলখাবার (২৫–৫০ জন)',
+        title_hi: 'सुबह का नाश्ता (25–50 मेहमान)',
+        title_en: 'Morning Breakfast (25–50 Guests)',
+        vegOnly: true,
+        nonVegOnly: false,
+        items: [],
+      },
+      {
+        id: 'food-day_veg_lunch',
+        title_bn: 'দুপুরের নিরামিষ খাবার (২৫–৫০ জন)',
+        title_hi: 'दोपहर का शाकाहारी भोजन (25–50 मेहमान)',
+        title_en: 'Daytime Pure Veg Lunch (25–50 Guests)',
+        vegOnly: true,
+        nonVegOnly: false,
+        items: [],
+      },
+      {
+        id: 'food-day_nonveg_lunch',
+        title_bn: 'দুপুরের আমিষ খাবার (২৫–৫০ জন)',
+        title_hi: 'दोपहर का मांसाहारी भोजन (25–50 मेहमान)',
+        title_en: 'Daytime Non-Veg Lunch (25–50 Guests)',
+        vegOnly: false,
+        nonVegOnly: true,
+        items: [],
+      },
+    ];
+
+    const activeDayMeals = [...catalog.items]
+      .filter((i) => i.department_id === 'food' && i.is_active && isDayMealItem(i))
+      .sort((a, b) => a.sort_order - b.sort_order);
+
+    for (const item of activeDayMeals) {
+      const upper = item.id.toUpperCase();
+      if (item.heading_id === 'food-day_breakfast' || upper.startsWith('BF-')) {
+        groups[0].items.push(item);
+      } else if (item.heading_id === 'food-day_nonveg_lunch' || upper.startsWith('NL-')) {
+        groups[2].items.push(item);
+      } else {
+        groups[1].items.push(item);
+      }
+    }
+
+    return groups;
+  }, [catalog.items]);
+
+  const totalDayMealCount = useMemo(
+    () => dayMealSections.reduce((sum, g) => sum + g.items.length, 0),
+    [dayMealSections]
+  );
+
+  const visibleDayMealSections = useMemo(
+    () =>
+      dayMealSections.filter((g) => {
+        if (g.items.length === 0) return false;
+        if (dietaryMode === 'veg' && g.nonVegOnly) return false;
+        return true;
+      }),
+    [dayMealSections, dietaryMode]
+  );
+
+  const selectedDayMealStats = useMemo(() => {
+    const selected = shortlist.filter((s) => s.isDayMeal || isDayMealCode(s.code));
+    const total = selected.reduce(
+      (sum, s) => sum + (s.base_price || 0) * clampDayMealQty(s.qty || 25),
+      0
+    );
+    return { count: selected.length, total };
+  }, [shortlist]);
+
+  const customFoodCount = useMemo(
+    () =>
+      catalog.items.filter(
+        (i) =>
+          i.department_id === 'food' &&
+          i.is_active &&
+          !isReadyMadePlateItem(i) &&
+          !isDayMealItem(i)
+      ).length,
+    [catalog.items]
+  );
+
+  const readyMadePlateCount = allReadyMadePlates.length;
+
+  // Map shortlist quantities by item code
   const shortlistQtyMap = useMemo(() => {
     const map = new Map<string, number>();
     for (const s of shortlist) {
@@ -105,7 +287,7 @@ export function MenuCardView({
     return map;
   }, [shortlist]);
 
-  // Visible headings for active department
+  // Visible headings for active department (exclude ready-made plates & 3 day-meal headings so nothing is duplicated)
   const deptHeadings = useMemo(() => {
     if (!currentDept) return [];
     return [...catalog.headings]
@@ -113,52 +295,116 @@ export function MenuCardView({
       .sort((a, b) => a.sort_order - b.sort_order)
       .filter((h) => {
         if (!isFoodDept) return true;
+        if (h.id === 'food-ready_made_plates' || h.title_bn.startsWith('রেডিমেড প্লেট')) {
+          return false;
+        }
+        if ((DAY_MEAL_HEADING_IDS as readonly string[]).includes(h.id)) {
+          return false;
+        }
+        if (
+          h.title_bn.startsWith('সকালের জলখাবার') ||
+          h.title_bn.startsWith('দুপুরের নিরামিষ খাবার') ||
+          h.title_bn.startsWith('দুপুরের আমিষ খাবার')
+        ) {
+          return false;
+        }
         if (dietaryMode === 'veg' && h.veg_rule === 'nonveg_only') return false;
         return true;
       });
   }, [catalog.headings, currentDept, isFoodDept, dietaryMode]);
 
-  // Helper to get visible items inside a heading
+  // Helper to get visible items inside a heading (never filter out NA / undefined veg_type items on non-food departments)
   const getHeadingItems = (heading: RateCardHeading): RateCardItem[] => {
     return [...catalog.items]
       .filter((i) => i.heading_id === heading.id && i.is_active)
       .sort((a, b) => a.sort_order - b.sort_order)
       .filter((i) => {
         if (!isFoodDept) return true;
+        if (isReadyMadePlateItem(i) || isDayMealItem(i)) return false;
+        if (i.veg_type === undefined) return true;
         if (dietaryMode === 'veg') return i.veg_type !== 'nonveg';
         if (nonVegSubFilter === 'nonveg_only') return i.veg_type === 'nonveg';
         return true;
       });
   };
 
-  // Food plate calculator — strictly excludes Non-Veg dishes in Veg mode!
+  // Food plate calculator — strictly excludes Non-Veg dishes in Veg mode AND strictly excludes 25-50 day meals!
   const foodStats = useMemo(() => {
     const allFoodItems = catalog.items.filter(
-      (i) => i.department_id === 'food' && i.is_active
+      (i) =>
+        i.department_id === 'food' &&
+        i.is_active &&
+        !i.is_auto_included &&
+        !isDayMealItem(i)
     );
     const eligibleSelected = allFoodItems.filter((i) => {
-      if (!selectedDishIds.has(i.id)) return false;
+      const inLocal = selectedDishIds.has(i.id);
+      const inShortlist = shortlistQtyMap.has(i.code);
+      if (!inLocal && !inShortlist) return false;
       if (dietaryMode === 'veg' && i.veg_type === 'nonveg') return false;
       return true;
     });
-    const perPlateTotal = eligibleSelected.reduce((sum, i) => sum + i.price, 0);
-    const safeGuests = Math.max(10, Math.round(guestCount || 200));
+    const fishPerPlate =
+      dietaryMode === 'nonveg'
+        ? selectedFishShortlistItems.reduce((sum, f) => sum + (f.base_price || 0), 0)
+        : 0;
+    const perPlateTotal =
+      eligibleSelected.reduce((sum, i) => sum + i.price, 0) + fishPerPlate;
+    const safeGuests = Math.max(150, Math.round(guestCount || 150));
+    const totalCount =
+      eligibleSelected.length + (dietaryMode === 'nonveg' ? selectedFishShortlistItems.length : 0);
     return {
       dishes: eligibleSelected,
-      count: eligibleSelected.length,
+      count: totalCount,
       perPlateTotal,
       safeGuests,
       grandTotal: perPlateTotal * safeGuests,
     };
-  }, [catalog.items, selectedDishIds, dietaryMode, guestCount]);
+  }, [catalog.items, selectedDishIds, shortlistQtyMap, selectedFishShortlistItems, dietaryMode, guestCount]);
 
-  const toggleFoodDish = (dishId: string) => {
+  const toggleFoodDish = (item: RateCardItem, headingOrTitle: RateCardHeading | string) => {
+    if (item.is_auto_included) return;
+    const headingTitle = typeof headingOrTitle === 'string' ? headingOrTitle : headingOrTitle.title_bn;
+    if (onToggleFoodShortlistItem && !compact) {
+      onToggleFoodShortlistItem(item, headingTitle);
+    }
     setSelectedDishIds((prev) => {
       const next = new Set(prev);
-      if (next.has(dishId)) next.delete(dishId);
-      else next.add(dishId);
+      if (next.has(item.id)) next.delete(item.id);
+      else next.add(item.id);
       return next;
     });
+  };
+
+  const parsePlateSegments = (raw: string): { label?: string; text: string }[] => {
+    if (!raw) return [];
+    return raw
+      .split('|')
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((part) => {
+        const colonIdx = part.indexOf(':');
+        if (colonIdx > 0 && colonIdx < 24) {
+          return {
+            label: part.slice(0, colonIdx).trim(),
+            text: part.slice(colonIdx + 1).trim(),
+          };
+        }
+        return { text: part };
+      });
+  };
+
+  const handleAddFishDish = () => {
+    if (!activeFishName || !activeStyleName || !activeFishPrice) return;
+    const code = `FISH-${selectedFishIdx + 1}-${selectedStyleIdx + 1}`;
+    if (onAddFishMatrixItem) {
+      onAddFishMatrixItem({
+        code,
+        fishName: activeFishName,
+        cookStyle: activeStyleName,
+        price: activeFishPrice,
+      });
+    }
   };
 
   const handleSaveFoodPlate = () => {
@@ -192,7 +438,7 @@ export function MenuCardView({
   // Printable Full Rate-Card Booklet view
   if (printBookletMode) {
     return (
-      <div className="bg-white text-[#2B211E] p-6 space-y-6">
+      <div className="bg-white text-[#0D254C] p-6 space-y-6">
         <div className="text-center border-b-2 border-[#C89B3C] pb-4 space-y-2">
           <div className="flex items-center justify-center gap-3">
             <ShubhokkhonLogo size={54} variant="print" logoUrl={settings.Logo_URL} alt={BRAND_NAMES[lang]} />
@@ -226,7 +472,7 @@ export function MenuCardView({
                 if (rows.length === 0) return null;
                 return (
                   <div key={h.id} className="space-y-1 pl-1">
-                    <h3 className="text-[15px] font-bold text-[#2B211E]">
+                    <h3 className="text-[15px] font-bold text-[#0D254C]">
                       {toLocalDigits(hIdx + 1, lang)}. {pickText(lang, h.title_bn, h.title_hi, h.title_en)}
                     </h3>
                     {rows.map((it) => (
@@ -256,27 +502,14 @@ export function MenuCardView({
   }
 
   return (
-    <div className={`${compact ? 'space-y-3' : 'space-y-4 pb-36'}`}>
-      {/* Header Row (when not compact) */}
+    <div className={`${compact ? 'space-y-3' : 'space-y-4 pb-44'}`}>
+      {/* Header Row: single right-aligned Print Booklet button (no duplicate Home button) */}
       {!compact && (
-        <div className="flex items-center justify-between gap-2">
-          {onBack ? (
-            <button
-              type="button"
-              onClick={onBack}
-              className="min-h-[44px] px-3.5 rounded-xl bg-white border border-[#E5C99E] text-[#8B1E2D] font-bold inline-flex items-center gap-1.5 text-[14.5px]"
-            >
-              <HomeIcon className="w-4 h-4" />
-              {lang === 'bn' ? 'হোম' : lang === 'hi' ? 'होम' : 'Home'}
-            </button>
-          ) : (
-            <span />
-          )}
-
+        <div className="flex items-center justify-end">
           <button
             type="button"
             onClick={handlePrintFullBooklet}
-            className="no-print min-h-[44px] px-3.5 rounded-xl bg-[#FBF1E4] border border-[#C89B3C] text-[#8B1E2D] font-bold inline-flex items-center gap-1.5 text-[13.5px]"
+            className="no-print min-h-[42px] px-3.5 rounded-xl bg-[#FBF1E4] border border-[#C89B3C] text-[#8B1E2D] font-bold inline-flex items-center gap-1.5 text-[13.5px]"
           >
             <Printer className="w-4 h-4" />
             {lang === 'bn'
@@ -303,7 +536,7 @@ export function MenuCardView({
               className={`min-h-[46px] px-3.5 rounded-2xl border-2 text-[14px] font-bold whitespace-nowrap inline-flex items-center gap-2 transition-all shrink-0 ${
                 isSelected
                   ? 'bg-[#8B1E2D] border-[#8B1E2D] text-[#FFF9F2] shadow-sm'
-                  : 'bg-white border-[#E5C99E] text-[#2B211E] hover:border-[#C89B3C]'
+                  : 'bg-white border-[#E5C99E] text-[#0D254C] hover:border-[#C89B3C]'
               }`}
             >
               <DepartmentIcon icon={dept.icon} className="w-4 h-4 shrink-0" />
@@ -317,11 +550,17 @@ export function MenuCardView({
       {currentDept && (
         <div className="rounded-2xl bg-white border-2 border-[#C89B3C] p-4 alpana-border wedding-shadow flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-[20px] sm:text-[22px] font-bold text-[#8B1E2D] leading-snug">
+            <h2 className="text-[20px] sm:text-[22px] font-bold text-[#640E1A] leading-snug">
               {pickText(lang, currentDept.title_bn, currentDept.title_hi, currentDept.title_en)}
             </h2>
-            <p className="text-[13.5px] sm:text-[14.5px] text-[#6E5D57] mt-0.5 leading-snug">
-              {pickText(lang, currentDept.subtitle_bn, currentDept.subtitle_hi, currentDept.subtitle_en)}
+            <p className="text-[13.5px] sm:text-[14.5px] text-[#0D254C]/80 mt-0.5 leading-snug">
+              {isFoodDept
+                ? lang === 'bn'
+                  ? 'মেনু নির্ধারণ, নিরামিষ/আমিষ।'
+                  : lang === 'hi'
+                  ? 'मेनू, शाकाहारी/मांसाहारी'
+                  : 'Menu, Veg/Non-Veg'
+                : pickText(lang, currentDept.subtitle_bn, currentDept.subtitle_hi, currentDept.subtitle_en)}
             </p>
           </div>
           <div className="w-11 h-11 rounded-2xl bg-[#FBF1E4] border border-[#C89B3C] text-[#8B1E2D] flex items-center justify-center shrink-0">
@@ -330,9 +569,23 @@ export function MenuCardView({
         </div>
       )}
 
-      {/* Catering Dietary Toggle (Veg / Non-Veg) */}
+      {/* Decor No-Hall-Rental Explicit Notice */}
+      {currentDept?.id === 'decor' && (
+        <div className="rounded-2xl bg-[#FFF5DE] border-2 border-[#C89B3C] px-4 py-3 flex items-start gap-2.5 wedding-shadow">
+          <Info className="w-5 h-5 text-[#8B1E2D] shrink-0 mt-0.5" />
+          <p className="text-[14px] font-bold text-[#640E1A] leading-snug">
+            {lang === 'bn'
+              ? 'আমরা কোনো হল বা বিয়েবাড়ি ভাড়া দিই না; আপনার নির্ধারিত জায়গায় সব সাজ ও ব্যবস্থাপনা করে দিই।'
+              : lang === 'hi'
+              ? 'हम कोई हॉल या विवाह भवन किराए पर नहीं देते; आपकी निर्धारित जगह पर सारी सजावट और व्यवस्था करते हैं।'
+              : 'We do not rent wedding halls or banquet venues; we handle complete decor and setup management at your chosen place.'}
+          </p>
+        </div>
+      )}
+
+      {/* Dietary Toggle (Veg / Non-Veg) — Clean, zero debug status lines */}
       {isFoodDept && (
-        <div className="rounded-2xl bg-white border border-[#E5C99E] p-3.5 space-y-3 wedding-shadow">
+        <div className="rounded-2xl bg-white border border-[#E5C99E] p-3.5 space-y-2.5 wedding-shadow">
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
@@ -343,7 +596,7 @@ export function MenuCardView({
               className={`min-h-[50px] px-3 rounded-xl border-2 font-bold text-[15px] inline-flex items-center justify-center gap-2 transition-all ${
                 dietaryMode === 'veg'
                   ? 'bg-[#EEF8F2] border-[#1F8E4D] text-[#176E3B]'
-                  : 'bg-[#FFF9F2] border-[#DFCBB3] text-[#6E5D57]'
+                  : 'bg-[#FFF9F2] border-[#DFCBB3] text-[#0D254C]/70'
               }`}
             >
               <DietaryDot type="veg" size={16} />
@@ -357,7 +610,7 @@ export function MenuCardView({
               className={`min-h-[50px] px-3 rounded-xl border-2 font-bold text-[15px] inline-flex items-center justify-center gap-2 transition-all ${
                 dietaryMode === 'nonveg'
                   ? 'bg-[#FDF1F0] border-[#B3261E] text-[#B3261E]'
-                  : 'bg-[#FFF9F2] border-[#DFCBB3] text-[#6E5D57]'
+                  : 'bg-[#FFF9F2] border-[#DFCBB3] text-[#0D254C]/70'
               }`}
             >
               <DietaryDot type="nonveg" size={16} />
@@ -375,7 +628,7 @@ export function MenuCardView({
                 className={`min-h-[34px] px-3 rounded-full font-bold border ${
                   nonVegSubFilter === 'all'
                     ? 'bg-[#8B1E2D] border-[#8B1E2D] text-white'
-                    : 'bg-white border-[#DFCBB3] text-[#6E5D57]'
+                    : 'bg-white border-[#DFCBB3] text-[#0D254C]/75'
                 }`}
               >
                 {lang === 'bn' ? 'সব পদ' : lang === 'hi' ? 'सभी व्यंजन' : 'All Dishes'}
@@ -393,16 +646,427 @@ export function MenuCardView({
               </button>
             </div>
           )}
+        </div>
+      )}
 
-          {/* Guest Count Stepper for Catering */}
-          <div className="flex items-center justify-between gap-2 pt-2 border-t border-dotted border-[#DFCBB3]">
-            <span className="text-[14.5px] font-semibold text-[#2B211E]">
-              {lang === 'bn' ? 'মোট অতিথি সংখ্যা:' : lang === 'hi' ? 'कुल मेहमान:' : 'Guest Count:'}
+      {/* SECTION 1: Morning Breakfast & Daytime Homestyle Lunch (25–50 Guests) — NOTHING underneath heading */}
+      {isFoodDept && visibleDayMealSections.length > 0 && (
+        <section className="rounded-2xl bg-gradient-to-b from-[#FFFDF7] to-white border-2 border-[#C89B3C] overflow-hidden wedding-shadow-lg">
+          <div className="bg-[#FFF5E8] border-b-2 border-[#C89B3C] px-4 py-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-[#8B1E2D] text-[#F5D996] flex items-center justify-center shrink-0">
+                <Sun className="w-5 h-5" />
+              </div>
+              <h3 className="text-[17px] sm:text-[18.5px] font-bold text-[#640E1A] leading-snug">
+                {lang === 'bn'
+                  ? 'সকালের জলখাবার ও দুপুরের ঘরোয়া খাবার (২৫–৫০ জন)'
+                  : lang === 'hi'
+                  ? 'सुबह का नाश्ता और दोपहर का घरेलू भोजन (25–50 मेहमान)'
+                  : 'Morning Breakfast & Daytime Homestyle Lunch (25–50 Guests)'}
+              </h3>
+            </div>
+            <span className="px-2.5 py-0.5 rounded-full bg-[#C89B3C] text-[#0D254C] text-[11.5px] font-bold shrink-0">
+              {toLocalDigits(totalDayMealCount, lang)}
             </span>
+          </div>
+
+          <div className="p-3.5 space-y-4">
+            {visibleDayMealSections.map((group) => {
+              const isBreakfast = group.id === 'food-day_breakfast';
+              const isNonVegGroup = group.nonVegOnly;
+              return (
+                <div
+                  key={group.id}
+                  className={`rounded-2xl border overflow-hidden ${
+                    isNonVegGroup
+                      ? 'border-[#B3261E]/35 bg-[#FDF7F6]'
+                      : isBreakfast
+                      ? 'border-[#D9A74A]/60 bg-[#FFFBF1]'
+                      : 'border-[#1F8E4D]/35 bg-[#F4FBF7]'
+                  }`}
+                >
+                  {/* Distinct Sub-Heading Bar */}
+                  <div
+                    className={`px-3.5 py-2.5 flex items-center justify-between gap-2 border-b ${
+                      isNonVegGroup
+                        ? 'bg-[#FDF1F0] border-[#B3261E]/25 text-[#640E1A]'
+                        : isBreakfast
+                        ? 'bg-[#FFF2D6] border-[#D9A74A]/45 text-[#640E1A]'
+                        : 'bg-[#E6F6EC] border-[#1F8E4D]/25 text-[#176E3B]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      {isBreakfast ? (
+                        <Coffee className="w-4 h-4 shrink-0" />
+                      ) : (
+                        <DietaryDot type={isNonVegGroup ? 'nonveg' : 'veg'} size={14} />
+                      )}
+                      <h4 className="text-[15.5px] sm:text-[16px] font-bold leading-snug">
+                        {pickText(lang, group.title_bn, group.title_hi, group.title_en)}
+                      </h4>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-white/85 border border-current/20 text-[11px] font-bold shrink-0">
+                      {isNonVegGroup
+                        ? lang === 'bn'
+                          ? 'আমিষ'
+                          : 'Non-Veg'
+                        : lang === 'bn'
+                        ? 'নিরামিষ'
+                        : 'Veg'}{' '}
+                      • {toLocalDigits(group.items.length, lang)}
+                    </span>
+                  </div>
+
+                  {/* Cards Grid inside Sub-Heading */}
+                  <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {group.items.map((item) => {
+                      const rawQty = shortlistQtyMap.get(item.code) || 0;
+                      const isSelected = rawQty > 0;
+                      const safeQty = isSelected ? clampDayMealQty(rawQty) : 25;
+                      const lineTotal = item.price * safeQty;
+                      const rawMenuText = item.desc_bn || item.badge_bn || '';
+                      const segments = parsePlateSegments(rawMenuText);
+
+                      const handleToggle = () => {
+                        if (!currentDept) return;
+                        onUpdateShortlistItem(item, currentDept, isSelected ? 0 : 25);
+                      };
+
+                      const handleStepQty = (nextQty: number) => {
+                        if (!currentDept) return;
+                        onUpdateShortlistItem(item, currentDept, clampDayMealQty(nextQty));
+                      };
+
+                      return (
+                        <div
+                          key={item.id}
+                          className={`rounded-2xl border-2 p-3.5 flex flex-col justify-between gap-2.5 bg-white transition-all ${
+                            isSelected
+                              ? 'border-[#1F8E4D] shadow-md bg-[#F7FDF9]'
+                              : 'border-[#E5C99E] hover:border-[#C89B3C]'
+                          }`}
+                        >
+                          <div className="space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-start gap-2 min-w-0">
+                                <button
+                                  type="button"
+                                  onClick={handleToggle}
+                                  className={`mt-0.5 w-7 h-7 rounded-lg border-2 flex items-center justify-center shrink-0 transition-all ${
+                                    isSelected
+                                      ? 'bg-[#1F8E4D] border-[#1F8E4D] text-white'
+                                      : 'bg-[#FFF9F2] border-[#C89B3C] text-[#8B1E2D] hover:bg-[#FBF1E4]'
+                                  }`}
+                                  aria-label={isSelected ? 'Unselect package' : 'Select package'}
+                                  aria-pressed={isSelected}
+                                >
+                                  {isSelected ? (
+                                    <CheckSquare className="w-4 h-4" />
+                                  ) : (
+                                    <Square className="w-4 h-4" />
+                                  )}
+                                </button>
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                                    <DietaryDot
+                                      type={item.veg_type === 'nonveg' ? 'nonveg' : 'veg'}
+                                      size={13}
+                                    />
+                                    <span
+                                      className={`text-[10.5px] font-bold px-2 py-0.5 rounded-full ${
+                                        item.veg_type === 'nonveg'
+                                          ? 'bg-[#FDF1F0] text-[#B3261E] border border-[#B3261E]/25'
+                                          : 'bg-[#EEF8F2] text-[#176E3B] border border-[#1F8E4D]/25'
+                                      }`}
+                                    >
+                                      {item.veg_type === 'nonveg'
+                                        ? lang === 'bn'
+                                          ? 'আমিষ'
+                                          : 'Non-Veg'
+                                        : lang === 'bn'
+                                        ? 'নিরামিষ'
+                                        : 'Veg'}
+                                    </span>
+                                    <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#FFF5DE] border border-[#C89B3C]/60 text-[#8B1E2D]">
+                                      {lang === 'bn' ? '২৫–৫০ জন' : '25–50'}
+                                    </span>
+                                    <span className="text-[10.5px] font-semibold text-[#0D254C]/65">
+                                      {item.code}
+                                    </span>
+                                  </div>
+                                  <h5
+                                    onClick={handleToggle}
+                                    className="text-[15px] font-bold text-[#0D254C] leading-snug cursor-pointer"
+                                  >
+                                    {pickText(lang, item.title_bn, item.title_hi, item.title_en)}
+                                  </h5>
+                                </div>
+                              </div>
+
+                              <div className="text-right shrink-0">
+                                <p className="text-[17px] font-bold text-[#8B1E2D] leading-tight">
+                                  {formatINR(item.price, lang)}
+                                </p>
+                                <p className="text-[11px] font-medium text-[#0D254C]/65">
+                                  / {lang === 'bn' ? 'জন' : lang === 'hi' ? 'व्यक्ति' : 'person'}
+                                </p>
+                              </div>
+                            </div>
+
+                            {segments.length > 0 && (
+                              <div className="rounded-xl bg-[#FFF9F2] border border-[#F0DEC4] p-2.5 space-y-1 text-[12px] leading-snug">
+                                {segments.map((seg, idx) => (
+                                  <div key={idx} className="flex items-start gap-1.5">
+                                    {seg.label && (
+                                      <span className="font-bold text-[#640E1A] shrink-0">
+                                        {seg.label}:
+                                      </span>
+                                    )}
+                                    <span className="text-[#0D254C]">{seg.text}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="pt-2 border-t border-dotted border-[#DFCBB3]">
+                            {!isSelected ? (
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11.5px] font-semibold text-[#0D254C]/70">
+                                  {lang === 'bn'
+                                    ? `২৫ জন = ${formatINR(item.price * 25, lang)}`
+                                    : `25 guests = ${formatINR(item.price * 25, lang)}`}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={handleToggle}
+                                  className="min-h-[38px] px-3 rounded-xl bg-[#FFF9F2] hover:bg-[#FBF1E4] border-2 border-[#C89B3C] text-[#8B1E2D] font-bold text-[12.5px] inline-flex items-center gap-1.5 shrink-0"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                  {lang === 'bn' ? 'প্যাকেজ নিন' : 'Select'}
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="space-y-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[12px] font-bold text-[#176E3B]">
+                                    {lang === 'bn' ? 'অতিথি সংখ্যা (২৫–৫০):' : 'Guests (25–50):'}
+                                  </span>
+                                  <div className="inline-flex items-center rounded-xl border-2 border-[#1F8E4D] bg-white overflow-hidden">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleStepQty(safeQty - 1)}
+                                      disabled={safeQty <= 25}
+                                      className="w-8 h-8 flex items-center justify-center bg-[#EEF8F2] text-[#176E3B] disabled:opacity-40 font-bold"
+                                      aria-label="Decrease guests"
+                                    >
+                                      <Minus className="w-3.5 h-3.5" />
+                                    </button>
+                                    <input
+                                      type="number"
+                                      min={25}
+                                      max={50}
+                                      value={safeQty}
+                                      onChange={(e) => {
+                                        const parsed = Number(e.target.value);
+                                        if (!Number.isFinite(parsed)) return;
+                                        handleStepQty(parsed);
+                                      }}
+                                      className="w-12 h-8 text-center text-[13.5px] font-bold text-[#0D254C] border-x border-[#1F8E4D]/25 focus:outline-none"
+                                      aria-label="Day meal guest count"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => handleStepQty(safeQty + 1)}
+                                      disabled={safeQty >= 50}
+                                      className="w-8 h-8 flex items-center justify-center bg-[#1F8E4D] text-white disabled:opacity-40 font-bold"
+                                      aria-label="Increase guests"
+                                    >
+                                      <Plus className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+                                <div className="flex items-center justify-between text-[12.5px] rounded-lg bg-[#EEF8F2] px-2.5 py-1">
+                                  <span className="text-[#176E3B] font-semibold">
+                                    {formatINR(item.price, lang)} × {toLocalDigits(safeQty, lang)}{' '}
+                                    {lang === 'bn' ? 'জন' : 'guests'}
+                                  </span>
+                                  <span className="font-bold text-[#8B1E2D]">
+                                    = {formatINR(lineTotal, lang)}
+                                  </span>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* SECTION 2: Package Plates (clean heading, zero redundant helper copy) */}
+      {isFoodDept && visibleReadyMadePlates.length > 0 && (
+        <section className="rounded-2xl bg-gradient-to-b from-[#FFF9EE] to-white border-2 border-[#C89B3C] overflow-hidden wedding-shadow-lg">
+          <div className="bg-[#FFF5E8] border-b-2 border-[#C89B3C] px-4 py-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-[#8B1E2D] text-[#F5D996] flex items-center justify-center shrink-0">
+                <PackageCheck className="w-5 h-5" />
+              </div>
+              <h3 className="text-[17px] sm:text-[18.5px] font-bold text-[#640E1A] leading-snug">
+                {lang === 'bn'
+                  ? 'প্যাকেজ প্লেট'
+                  : lang === 'hi'
+                  ? 'पैकेज प्लेट'
+                  : 'Package Plates'}
+              </h3>
+            </div>
+            <span className="px-2.5 py-0.5 rounded-full bg-[#C89B3C] text-[#0D254C] text-[12px] font-bold shrink-0">
+              {toLocalDigits(visibleReadyMadePlates.length, lang)}
+            </span>
+          </div>
+
+          <div className="p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {visibleReadyMadePlates.map((plate) => {
+              const isSelected =
+                selectedDishIds.has(plate.id) || shortlistQtyMap.has(plate.code);
+              const rawMenuText = plate.desc_bn || plate.badge_bn || '';
+              const segments = parsePlateSegments(rawMenuText);
+              const headingTitle = 'প্যাকেজ প্লেট';
+              const plateTotal = plate.price * Math.max(150, guestCount);
+
+              return (
+                <div
+                  key={plate.id}
+                  className={`rounded-2xl border-2 p-3.5 flex flex-col justify-between gap-3 transition-all ${
+                    isSelected
+                      ? 'bg-[#EEF8F2]/60 border-[#1F8E4D] shadow-md'
+                      : 'bg-white border-[#E5C99E] hover:border-[#C89B3C]'
+                  }`}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 mb-1">
+                          <DietaryDot type={plate.veg_type === 'nonveg' ? 'nonveg' : 'veg'} size={14} />
+                          <span
+                            className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                              plate.veg_type === 'nonveg'
+                                ? 'bg-[#FDF1F0] text-[#B3261E] border border-[#B3261E]/30'
+                                : 'bg-[#EEF8F2] text-[#176E3B] border border-[#1F8E4D]/30'
+                            }`}
+                          >
+                            {plate.veg_type === 'nonveg'
+                              ? lang === 'bn'
+                                ? 'আমিষ'
+                                : 'Non-Veg'
+                              : lang === 'bn'
+                              ? 'নিরামিষ'
+                              : 'Pure Veg'}
+                          </span>
+                          <span className="text-[11px] font-semibold text-[#0D254C]/65">
+                            {plate.code}
+                          </span>
+                        </div>
+                        <h4 className="text-[15.5px] font-bold text-[#0D254C] leading-snug">
+                          {pickText(lang, plate.title_bn, plate.title_hi, plate.title_en)}
+                        </h4>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="text-[18px] font-bold text-[#8B1E2D] leading-tight">
+                          {formatINR(plate.price, lang)}
+                        </p>
+                        <p className="text-[11px] font-medium text-[#0D254C]/65">
+                          {formatUnitLabel(plate.unit, lang)}
+                        </p>
+                      </div>
+                    </div>
+
+                    {segments.length > 0 && (
+                      <div className="rounded-xl bg-[#FFF9F2] border border-[#F0DEC4] p-2.5 space-y-1 text-[12.5px] leading-snug">
+                        {segments.map((seg, idx) => (
+                          <div key={idx} className="flex items-start gap-1.5">
+                            {seg.label && (
+                              <span className="font-bold text-[#640E1A] shrink-0">
+                                {seg.label}:
+                              </span>
+                            )}
+                            <span className="text-[#0D254C]">{seg.text}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pt-2 border-t border-dotted border-[#DFCBB3] flex items-center justify-between gap-2">
+                    <span className="text-[12px] font-semibold text-[#0D254C]/70">
+                      {toLocalDigits(Math.max(150, guestCount), lang)}{' '}
+                      {lang === 'bn' ? 'জন =' : 'guests ='}{' '}
+                      <strong className="text-[#8B1E2D]">{formatINR(plateTotal, lang)}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => toggleFoodDish(plate, headingTitle)}
+                      className={`min-h-[40px] px-3.5 rounded-xl font-bold text-[13px] border-2 inline-flex items-center gap-1.5 transition-all shrink-0 ${
+                        isSelected
+                          ? 'bg-[#1F8E4D] border-[#1F8E4D] text-white'
+                          : 'bg-[#FFF9F2] border-[#C89B3C] text-[#8B1E2D] hover:bg-[#FBF1E4]'
+                      }`}
+                    >
+                      {isSelected ? (
+                        <CheckSquare className="w-4 h-4" />
+                      ) : (
+                        <Square className="w-4 h-4" />
+                      )}
+                      <span>
+                        {isSelected
+                          ? lang === 'bn'
+                            ? 'নির্বাচিত'
+                            : 'Selected'
+                          : lang === 'bn'
+                          ? 'প্লেট নিন'
+                          : 'Select'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* SECTION 3: Custom Menu Selection (NO parenthetical text in heading; guest counter, 9x9 Fish Matrix & free inclusions inside) */}
+      {isFoodDept && (
+        <section className="rounded-2xl bg-white border-2 border-[#C89B3C] p-3.5 space-y-3.5 wedding-shadow-lg">
+          <div className="border-b-2 border-[#C89B3C]/60 pb-2.5">
+            <h3 className="text-[18px] sm:text-[19px] font-bold text-[#640E1A] leading-snug">
+              {lang === 'bn'
+                ? 'কাস্টম মেনু নির্বাচন'
+                : lang === 'hi'
+                ? 'कस्टम मेनू चयन'
+                : 'Custom Menu Selection'}
+            </h3>
+          </div>
+
+          {/* Guest Count Stepper — rule strictly "(ন্যূনতম ১৫০ জন)" */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="text-[15px] font-bold text-[#0D254C]">
+                {lang === 'bn' ? 'মোট অতিথি সংখ্যা:' : lang === 'hi' ? 'कुल मेहमान:' : 'Guest Count:'}{' '}
+                <span className="text-[13px] font-bold text-[#640E1A]">
+                  {lang === 'bn' ? '(ন্যূনতম ১৫০ জন)' : lang === 'hi' ? '(न्यूनतम 150 मेहमान)' : '(min 150 guests)'}
+                </span>
+              </span>
+            </div>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setGuestCount((g) => Math.max(20, g - 25))}
+                onClick={() => setGuestCount((g) => Math.max(150, g - 25))}
                 className="w-9 h-9 rounded-lg bg-[#FBF1E4] border border-[#C89B3C] text-[#8B1E2D] flex items-center justify-center font-bold"
                 aria-label="Decrease guests"
               >
@@ -410,10 +1074,10 @@ export function MenuCardView({
               </button>
               <input
                 type="number"
-                min={10}
+                min={150}
                 value={guestCount}
-                onChange={(e) => setGuestCount(Math.max(10, Number(e.target.value) || 50))}
-                className="w-16 h-9 rounded-lg border border-[#C89B3C] text-center font-bold text-[15px] text-[#8B1E2D]"
+                onChange={(e) => setGuestCount(Math.max(150, Number(e.target.value) || 150))}
+                className="w-16 h-9 rounded-lg border border-[#C89B3C] text-center font-bold text-[15px] text-[#0D254C]"
               />
               <button
                 type="button"
@@ -425,7 +1089,125 @@ export function MenuCardView({
               </button>
             </div>
           </div>
-        </div>
+
+          {/* 9×9 Fish Matrix Selector INSIDE Custom Menu block (Non-Veg mode only) */}
+          {dietaryMode === 'nonveg' && (
+            <div className="rounded-2xl bg-[#FFFBF5] border-2 border-[#C89B3C] overflow-hidden">
+              <div className="bg-[#FFF5E8] border-b border-[#C89B3C] px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Fish className="w-4 h-4 text-[#640E1A] shrink-0" />
+                  <h4 className="text-[14.5px] sm:text-[15px] font-bold text-[#640E1A] leading-snug">
+                    {lang === 'bn'
+                      ? 'মাছ নির্বাচন করুন (মাছ ও রান্নার ধরন মিলিয়ে লাইভ রেট দেখে প্লেটে যোগ করুন)'
+                      : lang === 'hi'
+                      ? 'मछली चुनें (मछली और बनाने के तरीके के साथ लाइव रेट देखकर जोड़ें)'
+                      : 'Select Fish (pick fish & cooking style for live per-plate rate)'}
+                  </h4>
+                </div>
+                <DietaryDot type="nonveg" size={14} />
+              </div>
+
+              <div className="p-3 space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[12px] font-bold text-[#0D254C]/75 mb-1">
+                      {lang === 'bn' ? '১. মাছ নির্বাচন করুন' : '1. Select Fish'}
+                    </label>
+                    <select
+                      value={selectedFishIdx}
+                      onChange={(e) => setSelectedFishIdx(Number(e.target.value))}
+                      className="w-full min-h-[42px] px-3 rounded-xl bg-white border-2 border-[#E5C99E] focus:border-[#8B1E2D] text-[14.5px] font-bold text-[#0D254C]"
+                    >
+                      {fishMatrix.fishes.map((fish, idx) => (
+                        <option key={fish} value={idx}>
+                          {fish}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[12px] font-bold text-[#0D254C]/75 mb-1">
+                      {lang === 'bn' ? '২. রান্নার ধরন' : '2. Cooking Style'}
+                    </label>
+                    <select
+                      value={selectedStyleIdx}
+                      onChange={(e) => setSelectedStyleIdx(Number(e.target.value))}
+                      className="w-full min-h-[42px] px-3 rounded-xl bg-white border-2 border-[#E5C99E] focus:border-[#8B1E2D] text-[14.5px] font-bold text-[#0D254C]"
+                    >
+                      {fishMatrix.styles.map((style, idx) => (
+                        <option key={style} value={idx}>
+                          {style} ({formatINR(fishMatrix.rates[activeFishName]?.[idx] ?? 0, lang)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FFF5E8] border border-[#E5C99E] px-3 py-2">
+                  <div>
+                    <p className="text-[12.5px] font-semibold text-[#0D254C]/75">
+                      {activeFishName} — {activeStyleName}
+                    </p>
+                    <p className="text-[17px] font-bold text-[#8B1E2D]">
+                      {formatINR(activeFishPrice, lang)}{' '}
+                      <span className="text-[12px] font-medium text-[#0D254C]/65">
+                        / {lang === 'bn' ? 'প্লেট' : 'plate'}
+                      </span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddFishDish}
+                    className="min-h-[40px] px-3.5 rounded-xl bg-[#8B1E2D] hover:bg-[#6E1622] text-white font-bold text-[13px] inline-flex items-center gap-1.5 shadow-sm"
+                  >
+                    <Plus className="w-4 h-4" />
+                    {lang === 'bn' ? 'এই মাছের পদ যোগ করুন' : 'Add Fish Dish'}
+                  </button>
+                </div>
+
+                {selectedFishShortlistItems.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-[11.5px] font-bold text-[#0D254C]/75">
+                      {lang === 'bn' ? 'নির্বাচিত মাছের পদ:' : 'Selected Fish Dishes:'}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedFishShortlistItems.map((fishItem) => (
+                        <span
+                          key={fishItem.code}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FDF1F0] border border-[#B3261E]/30 text-[#8B1E2D] text-[12.5px] font-bold"
+                        >
+                          <span>
+                            {fishItem.fishName} ({fishItem.cookStyle}) •{' '}
+                            {formatINR(fishItem.base_price, lang)}
+                          </span>
+                          {onRemoveShortlistCode && (
+                            <button
+                              type="button"
+                              onClick={() => onRemoveShortlistCode(fishItem.code)}
+                              className="w-4 h-4 rounded-full bg-[#B3261E]/15 hover:bg-[#B3261E] hover:text-white inline-flex items-center justify-center transition-colors"
+                              aria-label="Remove fish dish"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 7 Auto-Included Free Badge */}
+          <div className="rounded-xl bg-[#EEF8F2] border border-[#1F8E4D]/30 px-3 py-2 text-[12.5px] text-[#176E3B]">
+            <span className="font-bold">
+              {lang === 'bn' ? 'ফ্রি অন্তর্ভুক্ত (₹0): ' : 'Auto-included free (₹0): '}
+            </span>
+            {defaultInclusions.map((inc) => inc.name_bn).join(' • ')}
+          </div>
+        </section>
       )}
 
       {/* Unified Numbered Hotel-Menu-Card Headings & Rows */}
@@ -441,17 +1223,17 @@ export function MenuCardView({
               {/* Classic Heading Header */}
               <div className="bg-[#FFF5E8] border-b border-[#E5C99E] px-4 py-3 flex items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-[17px] sm:text-[18px] font-bold text-[#8B1E2D] leading-snug">
+                  <h3 className="text-[17px] sm:text-[18px] font-bold text-[#640E1A] leading-snug">
                     <span className="text-[#C89B3C] mr-1.5">
                       {toLocalDigits(hIdx + 1, lang)}.
                     </span>
                     {pickText(lang, heading.title_bn, heading.title_hi, heading.title_en)}
                   </h3>
                   {heading.subtitle_bn && (
-                    <p className="text-[12.5px] text-[#6E5D57] mt-0.5">{heading.subtitle_bn}</p>
+                    <p className="text-[12.5px] text-[#0D254C]/70 mt-0.5">{heading.subtitle_bn}</p>
                   )}
                 </div>
-                <span className="text-[12px] font-bold text-[#8B1E2D] bg-white border border-[#E5C99E] px-2.5 py-0.5 rounded-full shrink-0">
+                <span className="text-[12px] font-bold text-[#640E1A] bg-white border border-[#E5C99E] px-2.5 py-0.5 rounded-full shrink-0">
                   {toLocalDigits(rows.length, lang)}
                 </span>
               </div>
@@ -459,7 +1241,10 @@ export function MenuCardView({
               {/* Menu Rows with Dotted Leader Dividers */}
               <div className="divide-y divide-dotted divide-[#DFCBB3]">
                 {rows.map((item) => {
-                  const isFoodSelected = isFoodDept && selectedDishIds.has(item.id);
+                  const isAutoFree = Boolean(item.is_auto_included);
+                  const isFoodSelected =
+                    isFoodDept &&
+                    (isAutoFree || selectedDishIds.has(item.id) || shortlistQtyMap.has(item.code));
                   const qty = !isFoodDept ? shortlistQtyMap.get(item.code) || 0 : 0;
                   const isExpanded = expandedItemId === item.id;
                   const embedUrl = item.video_url ? normalizeYouTubeEmbedUrl(item.video_url) : '';
@@ -480,16 +1265,47 @@ export function MenuCardView({
                       }`}
                     >
                       <div className="flex items-start justify-between gap-3">
-                        {/* Left Info */}
+                        {/* Left Info (with prominent checkbox tick toggle on all 5 non-food departments) */}
                         <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-start gap-2">
-                            {item.veg_type && (
+                          <div className="flex items-start gap-2.5">
+                            {!isFoodDept && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  currentDept &&
+                                  onUpdateShortlistItem(item, currentDept, qty > 0 ? 0 : 1)
+                                }
+                                className={`mt-0.5 w-7 h-7 rounded-lg border-2 flex items-center justify-center shrink-0 transition-all ${
+                                  qty > 0
+                                    ? 'bg-[#1F8E4D] border-[#1F8E4D] text-white'
+                                    : 'bg-[#FFF9F2] border-[#C89B3C] text-[#8B1E2D] hover:bg-[#FBF1E4]'
+                                }`}
+                                aria-label={qty > 0 ? 'Unselect item' : 'Select item'}
+                                aria-pressed={qty > 0}
+                              >
+                                {qty > 0 ? (
+                                  <CheckSquare className="w-4 h-4" />
+                                ) : (
+                                  <Square className="w-4 h-4" />
+                                )}
+                              </button>
+                            )}
+                            {isFoodDept && item.veg_type && (
                               <span className="mt-1 shrink-0">
                                 <DietaryDot type={item.veg_type} size={15} />
                               </span>
                             )}
                             <div className="min-w-0">
-                              <h4 className="text-[15.5px] sm:text-[16px] font-bold text-[#2B211E] leading-snug">
+                              <h4
+                                onClick={() => {
+                                  if (!isFoodDept && currentDept) {
+                                    onUpdateShortlistItem(item, currentDept, qty > 0 ? 0 : 1);
+                                  }
+                                }}
+                                className={`text-[15.5px] sm:text-[16px] font-bold text-[#0D254C] leading-snug ${
+                                  !isFoodDept ? 'cursor-pointer' : ''
+                                }`}
+                              >
                                 {pickText(lang, item.title_bn, item.title_hi, item.title_en)}
                               </h4>
                               {(item.badge_bn || embedUrl) && (
@@ -552,24 +1368,31 @@ export function MenuCardView({
                           </div>
 
                           {isFoodDept ? (
-                            <button
-                              type="button"
-                              onClick={() => toggleFoodDish(item.id)}
-                              className={`min-h-[38px] px-3.5 rounded-xl font-bold text-[13.5px] border-2 transition-all inline-flex items-center gap-1 ${
-                                isFoodSelected
-                                  ? 'bg-[#1F8E4D] border-[#1F8E4D] text-white'
-                                  : 'bg-[#FFF9F2] border-[#C89B3C] text-[#8B1E2D]'
-                              }`}
-                            >
-                              {isFoodSelected ? (
-                                <>✓ {lang === 'bn' ? 'নেওয়া হয়েছে' : 'Added'}</>
-                              ) : (
-                                <>
-                                  <Plus className="w-3.5 h-3.5" />
-                                  {lang === 'bn' ? 'যোগ করুন' : 'Add'}
-                                </>
-                              )}
-                            </button>
+                            item.is_auto_included ? (
+                              <span className="min-h-[34px] px-2.5 py-1 rounded-xl bg-[#EEF8F2] border border-[#1F8E4D]/40 text-[#176E3B] font-bold text-[12px] inline-flex items-center gap-1 whitespace-nowrap">
+                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                {lang === 'bn' ? 'ফ্রি অন্তর্ভুক্ত' : 'Included Free'}
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => toggleFoodDish(item, heading)}
+                                className={`min-h-[38px] px-3.5 rounded-xl font-bold text-[13.5px] border-2 transition-all inline-flex items-center gap-1 ${
+                                  isFoodSelected
+                                    ? 'bg-[#1F8E4D] border-[#1F8E4D] text-white'
+                                    : 'bg-[#FFF9F2] border-[#C89B3C] text-[#8B1E2D]'
+                                }`}
+                              >
+                                {isFoodSelected ? (
+                                  <>✓ {lang === 'bn' ? 'নেওয়া হয়েছে' : 'Added'}</>
+                                ) : (
+                                  <>
+                                    <Plus className="w-3.5 h-3.5" />
+                                    {lang === 'bn' ? 'যোগ করুন' : 'Add'}
+                                  </>
+                                )}
+                              </button>
+                            )
                           ) : qty === 0 ? (
                             <button
                               type="button"
@@ -597,7 +1420,7 @@ export function MenuCardView({
                                 >
                                   <Minus className="w-3.5 h-3.5" />
                                 </button>
-                                <span className="min-w-[30px] px-1.5 text-center text-[13.5px] font-bold text-[#2B211E]">
+                                <span className="min-w-[30px] px-1.5 text-center text-[13.5px] font-bold text-[#0D254C]">
                                   {toLocalDigits(qty, lang)}
                                 </span>
                                 <button
@@ -637,7 +1460,7 @@ export function MenuCardView({
                               <p className="font-bold text-[#176E3B]">
                                 {lang === 'bn' ? 'যা থাকছে:' : 'Includes:'}
                               </p>
-                              <ul className="list-disc pl-5 text-[#2B211E] space-y-0.5">
+                              <ul className="list-disc pl-5 text-[#0D254C] space-y-0.5">
                                 {item.inclusions_bn.map((inc, idx) => (
                                   <li key={idx}>{inc}</li>
                                 ))}
@@ -715,32 +1538,54 @@ export function MenuCardView({
                 {lang === 'bn' ? 'জন =' : 'guests ='}{' '}
                 <strong>{formatINR(foodStats.grandTotal, lang)}</strong>
               </p>
+              {selectedDayMealStats.count > 0 && (
+                <p className="text-[11.5px] text-[#F5D996] font-semibold mt-0.5">
+                  + {toLocalDigits(selectedDayMealStats.count, lang)}{' '}
+                  {lang === 'bn' ? 'টি সকাল-দুপুর প্যাকেজ' : 'day meal packs'} (
+                  {formatINR(selectedDayMealStats.total, lang)})
+                </p>
+              )}
             </div>
-            <button
-              type="button"
-              disabled={foodStats.count === 0}
-              onClick={handleSaveFoodPlate}
-              className="min-h-[46px] px-4 rounded-xl bg-[#C89B3C] disabled:opacity-50 text-[#2B211E] font-bold text-[14px] inline-flex items-center gap-1.5 shrink-0"
-            >
-              <ShoppingBag className="w-4 h-4" />
-              {lang === 'bn' ? 'মেনু সেভ করুন' : lang === 'hi' ? 'मेनू जोड़ें' : 'Save Plate'}
-            </button>
+            {onOpenSelectionSheet && !compact ? (
+              <button
+                type="button"
+                onClick={() => onOpenSelectionSheet(foodStats.safeGuests)}
+                className="min-h-[46px] px-3.5 sm:px-4 rounded-xl bg-[#C89B3C] text-[#0D254C] font-bold text-[13.5px] inline-flex items-center gap-1.5 shrink-0"
+              >
+                <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                <span>
+                  {lang === 'bn' ? 'এস্টিমেট শিট' : lang === 'hi' ? 'एस्टिमेट शीट' : 'Estimate Sheet'}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={foodStats.count === 0}
+                onClick={handleSaveFoodPlate}
+                className="min-h-[46px] px-4 rounded-xl bg-[#C89B3C] disabled:opacity-50 text-[#0D254C] font-bold text-[14px] inline-flex items-center gap-1.5 shrink-0"
+              >
+                <ShoppingBag className="w-4 h-4" />
+                {lang === 'bn' ? 'মেনু সেভ করুন' : lang === 'hi' ? 'मेनू जोड़ें' : 'Save Plate'}
+              </button>
+            )}
           </div>
         </div>
       )}
 
-      {/* Non-food quick jump to Shortlist */}
-      {!isFoodDept && !compact && onGoToShortlist && shortlist.length > 0 && (
+      {/* Non-food quick jump to Fresh Selection Sheet / Shortlist */}
+      {!isFoodDept && !compact && (onOpenSelectionSheet || onGoToShortlist) && shortlist.length > 0 && (
         <div className="fixed bottom-[76px] left-0 right-0 z-30 px-3 pointer-events-none">
           <div className="max-w-4xl mx-auto flex justify-end">
             <button
               type="button"
-              onClick={onGoToShortlist}
+              onClick={() =>
+                onOpenSelectionSheet ? onOpenSelectionSheet(guestCount) : onGoToShortlist?.()
+              }
               className="pointer-events-auto min-h-[44px] px-4 rounded-full bg-[#1F8E4D] text-white font-bold text-[13.5px] shadow-lg inline-flex items-center gap-2"
             >
-              <ShoppingBag className="w-4 h-4" />
+              <FileSpreadsheet className="w-4 h-4" />
               {toLocalDigits(shortlist.length, lang)}{' '}
-              {lang === 'bn' ? 'টি নির্বাচিত • দেখুন' : 'selected • Review'}
+              {lang === 'bn' ? 'টি নির্বাচিত • এস্টিমেট শিট' : 'selected • Sheet'}
             </button>
           </div>
         </div>

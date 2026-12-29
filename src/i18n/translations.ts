@@ -18,10 +18,17 @@ export const BRAND_NAMES: Record<Language, string> = {
 };
 
 export const BRAND_TAGLINES: Record<Language, string> = {
-  bn: 'আপনার প্রতিটি ক্ষণ, আমাদের শুভক্ষণ।',
-  hi: 'आपका हर पल, हमारा शुभक्षण।',
-  en: 'Your Every Moment, Our Shubhokkhon.',
+  bn: 'প্রতিটি মুহূর্তে "শুভক্ষণ" আপনার পাশে ...',
+  hi: 'हर पल "शुभक्षण" आपके साथ ...',
+  en: '"Shubhokkhon" by your side in every moment ...',
 };
+
+const LEGACY_TAGLINE_MARKERS = ['আপনার প্রতিটি ক্ষণ', 'आपका हर पल', 'Your Every Moment'];
+
+function isLegacyTagline(val?: string): boolean {
+  if (!val) return false;
+  return LEGACY_TAGLINE_MARKERS.some((marker) => val.includes(marker));
+}
 
 export const BRAND_MONOGRAMS: Record<Language, string> = {
   bn: 'শু',
@@ -39,7 +46,11 @@ export function getBrandTagline(
       : lang === 'en'
       ? settings?.Tagline_EN
       : settings?.Tagline_BN;
-  return override?.trim() || BRAND_TAGLINES[lang];
+  const trimmed = override?.trim();
+  if (!trimmed || isLegacyTagline(trimmed)) {
+    return BRAND_TAGLINES[lang];
+  }
+  return trimmed;
 }
 
 export const UNIT_LABELS: Record<
@@ -72,9 +83,9 @@ export const CATEGORY_TITLES: Record<CategoryKey, Record<Language, string>> = {
     en: 'Food & Dining',
   },
   Venue_Decor: {
-    bn: 'জায়গা ও সাজ',
-    hi: 'वेन्यू और सजावट',
-    en: 'Venue & Decor',
+    bn: 'ডেকোরেশন ও ব্যবস্থাপনা',
+    hi: 'डेकोरेशन और व्यवस्था',
+    en: 'Decor & Management',
   },
   Rituals: {
     bn: 'আচার-অনুষ্ঠান',
@@ -100,14 +111,14 @@ export const CATEGORY_TITLES: Record<CategoryKey, Record<Language, string>> = {
 
 export const CATEGORY_SUBTITLES: Record<CategoryKey, Record<Language, string>> = {
   Food_Dining: {
-    bn: 'হোটেল-স্টাইল মেনু, মিষ্টি ও পানীয়',
-    hi: 'मेनू कार्ड, मिठाइयाँ और पेय',
-    en: 'Menu Builder, Sweets & Paan',
+    bn: 'মেনু নির্ধারণ, নিরামিষ/আমিষ।',
+    hi: 'मेनू, शाकाहारी/मांसाहारी',
+    en: 'Menu, Veg/Non-Veg',
   },
   Venue_Decor: {
-    bn: 'বিয়েবাড়ি, প্যান্ডেল, ফুল, আলো ও সাউন্ড',
-    hi: 'हॉल, पंडाल, फूल, लाइट और साउंड',
-    en: 'Venue, Pandal, Floral & Lighting',
+    bn: 'প্যান্ডেল, মঞ্চ, ছাদনাতলা, গেট, আলো, সাউন্ড, ডিজে, সানাই ও জেনারেটর — নিজস্ব জায়গায় সম্পূর্ণ সেটআপ (হল ভাড়া নয়)',
+    hi: 'पंडाल, मंच, मंडप, गेट, लाइट, साउंड, डीजे, शहनाई और जनरेटर — आपकी जगह पर संपूर्ण सेटअप (हॉल किराया नहीं)',
+    en: 'Pandal, stage, mandap, gate, lights, sound, DJ, shehnai & generator — complete setup at your place (no hall rental)',
   },
   Rituals: {
     bn: 'পুরোহিত, তত্ত্ব সাজানো, সামগ্রী ও সানাই',
@@ -307,7 +318,7 @@ export interface Translations {
 
 export const UI_TEXT: Record<Language, Translations> = {
   bn: {
-    tagline: 'আপনার প্রতিটি ক্ষণ, আমাদের শুভক্ষণ।',
+    tagline: 'প্রতিটি মুহূর্তে "শুভক্ষণ" আপনার পাশে ...',
     welcomeTitle: 'বাড়ি বসে পছন্দ করুন পুরো বিয়েবাড়ির সব আয়োজন—সব কিছু শুভক্ষণ-এর নিজস্ব তত্ত্বাবধানে।',
     welcomeSubtitle: 'খাবার, জায়গা, সাজ, পুরোহিত, মেকআপ, ছবি ও গাড়ি—একটিই বিশ্বস্ত ঠিকানা।',
     talkDirect: 'সরাসরি কথা',
@@ -370,7 +381,7 @@ export const UI_TEXT: Record<Language, Translations> = {
     itemComplaint: '⚠ অভিযোগ আছে',
   },
   hi: {
-    tagline: 'आपका हर पल, हमारा शुभक्षण।',
+    tagline: 'हर पल "शुभक्षण" आपके साथ ...',
     welcomeTitle: 'घर बैठे चुनें पूरी शादी का सारा इंतज़ाम—सब कुछ शुभक्षण की अपनी निगरानी में।',
     welcomeSubtitle: 'खाना, वेन्यू, सजावट, पुरोहित, मेकअप, फोटो और कार—एक ही भरोसेमंद नाम।',
     talkDirect: 'सीधी बात',
@@ -433,7 +444,7 @@ export const UI_TEXT: Record<Language, Translations> = {
     itemComplaint: '⚠ शिकायत है',
   },
   en: {
-    tagline: 'Your Every Moment, Our Shubhokkhon.',
+    tagline: '"Shubhokkhon" by your side in every moment ...',
     welcomeTitle: 'Plan every wedding service from home — all delivered under Shubhokkhon supervision.',
     welcomeSubtitle: 'Catering, venues, decor, priest, makeup, photo & cars — one trusted contract.',
     talkDirect: 'Talk Now',
