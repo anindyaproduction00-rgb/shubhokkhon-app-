@@ -133,11 +133,7 @@ export function HomeScreen({
                   <div className="w-12 h-12 rounded-2xl bg-[#FBF1E4] border border-[#E4C99E] text-[#8B1E2D] flex items-center justify-center group-hover:scale-105 transition-transform">
                     <DepartmentIcon icon={dept.icon} className="w-6 h-6" />
                   </div>
-                  <h3
-                    className={`mt-3 text-[16px] sm:text-[18px] font-bold leading-snug ${
-                      dept.id === 'food' ? 'text-[#640E1A]' : 'text-[#0D254C]'
-                    }`}
-                  >
+                  <h3 className="mt-3 text-[16px] sm:text-[18px] font-bold leading-snug text-[#0D254C]">
                     {pickText(lang, dept.title_bn, dept.title_hi, dept.title_en)}
                   </h3>
                   <p className="mt-1 text-[13px] sm:text-[13.5px] text-[#0D254C]/75 leading-snug line-clamp-2">

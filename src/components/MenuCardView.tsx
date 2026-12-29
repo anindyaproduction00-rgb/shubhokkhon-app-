@@ -550,7 +550,11 @@ export function MenuCardView({
       {currentDept && (
         <div className="rounded-2xl bg-white border-2 border-[#C89B3C] p-4 alpana-border wedding-shadow flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-[20px] sm:text-[22px] font-bold text-[#640E1A] leading-snug">
+            <h2
+              className={`text-[20px] sm:text-[22px] font-bold leading-snug ${
+                isFoodDept ? 'text-[#0D254C]' : 'text-[#640E1A]'
+              }`}
+            >
               {pickText(lang, currentDept.title_bn, currentDept.title_hi, currentDept.title_en)}
             </h2>
             <p className="text-[13.5px] sm:text-[14.5px] text-[#0D254C]/80 mt-0.5 leading-snug">
