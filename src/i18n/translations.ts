@@ -320,7 +320,7 @@ export const UI_TEXT: Record<Language, Translations> = {
   bn: {
     tagline: 'প্রতিটি মুহূর্তে "শুভক্ষণ" আপনার পাশে ...',
     welcomeTitle: 'বাড়ি বসে পছন্দ করুন পুরো বিয়েবাড়ির সব আয়োজন—সব কিছু শুভক্ষণ-এর নিজস্ব তত্ত্বাবধানে।',
-    welcomeSubtitle: 'খাবার, জায়গা, সাজ, পুরোহিত, মেকআপ, ছবি ও গাড়ি—একটিই বিশ্বস্ত ঠিকানা।',
+    welcomeSubtitle: 'খাবার, প্যান্ডেল, সাজ, পুরোহিত, মেকআপ, ছবি ও গাড়ি—একটিই বিশ্বস্ত ঠিকানা।',
     talkDirect: 'সরাসরি কথা',
     home: 'হোম',
     myBookings: 'আমার বুকিং',
@@ -383,7 +383,7 @@ export const UI_TEXT: Record<Language, Translations> = {
   hi: {
     tagline: 'हर पल "शुभक्षण" आपके साथ ...',
     welcomeTitle: 'घर बैठे चुनें पूरी शादी का सारा इंतज़ाम—सब कुछ शुभक्षण की अपनी निगरानी में।',
-    welcomeSubtitle: 'खाना, वेन्यू, सजावट, पुरोहित, मेकअप, फोटो और कार—एक ही भरोसेमंद नाम।',
+    welcomeSubtitle: 'खाना, पंडाल, सजावट, पुरोहित, मेकअप, फोटो और कार—एक ही भरोसेमंद नाम।',
     talkDirect: 'सीधी बात',
     home: 'होम',
     myBookings: 'मेरी बुकिंग',
@@ -446,7 +446,7 @@ export const UI_TEXT: Record<Language, Translations> = {
   en: {
     tagline: '"Shubhokkhon" by your side in every moment ...',
     welcomeTitle: 'Plan every wedding service from home — all delivered under Shubhokkhon supervision.',
-    welcomeSubtitle: 'Catering, venues, decor, priest, makeup, photo & cars — one trusted contract.',
+    welcomeSubtitle: 'Catering, pandel, decor, priest, makeup, photo & cars — one trusted contract.',
     talkDirect: 'Talk Now',
     home: 'Home',
     myBookings: 'My Bookings',

@@ -357,10 +357,10 @@ export default function App() {
           {/* Clean non-overlapping top utility row placed strictly ABOVE the hero brand & banners */}
           <header className="no-print bg-[#FFF9F2] border-b border-[#E5C99E]/70">
             <div
-              className={`mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 ${containerWidth}`}
+              className={`mx-auto px-3 sm:px-4 py-2.5 flex flex-row items-center justify-between gap-2 flex-nowrap ${containerWidth}`}
             >
               <div
-                className="inline-flex items-center rounded-full bg-white border border-[#E5C99E] p-0.5 shadow-sm shrink-0"
+                className="inline-flex items-center h-[38px] rounded-full bg-white border border-[#E5C99E] p-0.5 shadow-sm shrink-0"
                 role="group"
                 aria-label="Language"
               >
@@ -375,7 +375,7 @@ export default function App() {
                     key={code}
                     type="button"
                     onClick={() => handleSelectLanguage(code)}
-                    className={`min-h-[32px] px-2.5 rounded-full text-[12px] font-bold transition-colors ${
+                    className={`h-full px-2.5 rounded-full text-[12px] font-bold leading-none inline-flex items-center justify-center transition-colors ${
                       activeLang === code
                         ? 'bg-[#8B1E2D] text-white'
                         : 'text-[#6E5D57] hover:text-[#8B1E2D]'
@@ -390,7 +390,7 @@ export default function App() {
                 href={waUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[36px] px-3 rounded-full bg-[#1F8E4D] text-white text-[13px] font-bold inline-flex items-center gap-1.5 shadow-sm shrink-0"
+                className="h-[38px] px-3.5 rounded-full bg-[#1F8E4D] text-white text-[13px] font-bold leading-none inline-flex items-center justify-center gap-1.5 shadow-sm shrink-0 whitespace-nowrap"
               >
                 <MessageCircle className="w-4 h-4 shrink-0" />
                 <span className="sm:hidden">WhatsApp</span>
