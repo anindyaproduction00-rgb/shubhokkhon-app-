@@ -26,24 +26,24 @@ export const DEMO_DEPARTMENTS: RateCardDepartment[] = [
   },
   {
     id: 'decor',
-    title_bn: 'ডেকোরেশন ও ব্যবস্থাপনা',
-    title_hi: 'डेकोरेशन और व्यवस्था',
-    title_en: 'Decor & Management',
-    subtitle_bn: 'প্যান্ডেল, মঞ্চ, ছাদনাতলা, গেট, আলো, সাউন্ড, ডিজে, সানাই ও জেনারেটর — নিজস্ব জায়গায় সম্পূর্ণ সেটআপ (হল ভাড়া নয়)',
-    subtitle_hi: 'पंडाल, मंच, मंडप, गेट, लाइट, साउंड, डीजे, शहनाई और जनरेटर — आपकी जगह पर संपूर्ण सेटअप (हॉल किराया नहीं)',
-    subtitle_en: 'Pandal, stage, mandap, gate, lights, sound, DJ, shehnai & generator — complete setup at your place (no hall rental)',
+    title_bn: 'ডেকোরেশন',
+    title_hi: 'डेकोरेशन',
+    title_en: 'Decoration',
+    subtitle_bn: 'প্যান্ডেল, মঞ্চ, আলো ও সজ্জা',
+    subtitle_hi: 'पंडाल, मंच, लाइट व सजावट',
+    subtitle_en: 'Pandal, stage, lights & decor',
     icon: 'building',
     is_active: true,
     sort_order: 2,
   },
   {
     id: 'makeup',
-    title_bn: 'মেকআপ ও সাজগোজ',
-    title_hi: 'साज-सज्जा और मेहंदी',
-    title_en: 'Makeup & Styling',
-    subtitle_bn: 'কনে, বর, পরিবার, শাড়ি ড্রেপিং ও মেহেন্দি — জামাকাপড় ও গয়না বাদে',
-    subtitle_hi: 'दुल्हन, दूल्हा, परिवार, साड़ी ड्रेपिंग व मेहंदी — कपड़े और गहने छोड़कर',
-    subtitle_en: 'Bridal, Groom, Family Styling & Mehendi (excluding clothes & jewellery)',
+    title_bn: 'মেকআপ',
+    title_hi: 'मेकअप',
+    title_en: 'Makeup',
+    subtitle_bn: 'কনে, বর ও অতিথি মেকআপ',
+    subtitle_hi: 'दुल्हन, दूल्हा व परिवार मेकअप',
+    subtitle_en: 'Bridal, groom & guest makeup',
     icon: 'sparkles',
     is_active: true,
     sort_order: 3,
@@ -53,9 +53,9 @@ export const DEMO_DEPARTMENTS: RateCardDepartment[] = [
     title_bn: 'ফটো ও ভিডিও',
     title_hi: 'फोटो और वीडियो',
     title_en: 'Photo & Video',
-    subtitle_bn: 'সিনেম্যাটিক ভিডিও, ড্রোন, প্রি-ওয়েডিং ও অ্যালবাম',
-    subtitle_hi: 'सिनेमैटिक वीडियो, ड्रोन, प्री-वेडिंग व एल्बम',
-    subtitle_en: 'Coverage, Pre-Wedding, Drone & Print Albums',
+    subtitle_bn: 'সিনেমাটিক ও ট্র্যাডিশনাল',
+    subtitle_hi: 'सिनेमैटिक व पारंपरिक',
+    subtitle_en: 'Cinematic & traditional',
     icon: 'camera',
     is_active: true,
     sort_order: 4,
@@ -64,25 +64,37 @@ export const DEMO_DEPARTMENTS: RateCardDepartment[] = [
     id: 'rituals',
     title_bn: 'আচার-অনুষ্ঠান',
     title_hi: 'रीति-रिवाज',
-    title_en: 'Rituals & Traditions',
-    subtitle_bn: 'পুরোহিত, বিয়ের সামগ্রী, তত্ত্ব সাজানো, সানাই ও ঢাকি',
-    subtitle_hi: 'पुरोहित, सामग्री, तत्व सज्जा, शहनाई व ढाकी',
-    subtitle_en: 'Priest, Ritual Essentials, Tatta & Shehnai',
+    title_en: 'Rituals',
+    subtitle_bn: 'পুরোহিত ও দশকর্মা সামগ্রী',
+    subtitle_hi: 'पुरोहित व पूजा सामग्री',
+    subtitle_en: 'Priest & ritual essentials',
     icon: 'scroll',
     is_active: true,
     sort_order: 5,
   },
   {
-    id: 'others',
-    title_bn: 'অন্যান্য ও বাজেট প্যাকেজ',
-    title_hi: 'अन्य व बजट पैकेज',
-    title_en: 'Others & Packages',
-    subtitle_bn: 'কার্ড, গাড়ি, আপ্যায়ন কর্মী ও সম্পূর্ণ বিয়ের প্যাকেজ',
-    subtitle_hi: 'कार्ड, गाड़ी, स्टाफ व संपूर्ण विवाह पैकेज',
-    subtitle_en: 'Invites, Cars, Staff & Complete Wedding Combos',
-    icon: 'crown',
+    id: 'cake_balloon',
+    title_bn: 'কেক ও বেলুন',
+    title_hi: 'केक और बैलून',
+    title_en: 'Cake & Balloon',
+    subtitle_bn: 'কেক, বেলুন, গাড়ি ও অন্যান্য',
+    subtitle_hi: 'केक, बैलून, गाड़ी व अन्य',
+    subtitle_en: 'Cakes, balloons, cars & more',
+    icon: 'cake',
     is_active: true,
     sort_order: 6,
+  },
+  {
+    id: 'others',
+    title_bn: 'গাড়ি, কার্ড ও অন্যান্য',
+    title_hi: 'गाड़ी, कार्ड व अन्य',
+    title_en: 'Cars, Cards & Others',
+    subtitle_bn: 'কার্ড, গাড়ি, আপ্যায়ন কর্মী ও প্যাকেজ',
+    subtitle_hi: 'कार्ड, गाड़ी, स्टाफ व पैकेज',
+    subtitle_en: 'Invites, cars, staff & packages',
+    icon: 'crown',
+    is_active: true,
+    sort_order: 7,
   },
 ];
 
@@ -137,8 +149,10 @@ export const DEMO_HEADINGS: RateCardHeading[] = [
   { id: 'food-sweets', department_id: 'food', title_bn: 'মিষ্টি', title_hi: 'मिठाई', title_en: 'Sweets', veg_rule: 'veg_only', is_active: true, sort_order: 17 },
   { id: 'food-desserts', department_id: 'food', title_bn: 'শেষপাত ও ডেজার্ট', title_hi: 'डेज़र्ट व आइसक्रीम', title_en: 'Desserts & Ice Cream', veg_rule: 'veg_only', is_active: true, sort_order: 18 },
   { id: 'food-paan', department_id: 'food', title_bn: 'পান ও মুখশুদ্ধি', title_hi: 'पान व मुखशुद्धि', title_en: 'Paan & Refreshers', veg_rule: 'veg_only', is_active: true, sort_order: 19 },
+  { id: 'food-shraddha_veg', department_id: 'food', title_bn: 'শ্রাদ্ধানুষ্ঠান বিশেষ (নিরামিষ)', title_hi: 'श्राद्धानुष्ठान विशेष (शाकाहारी)', title_en: 'Shraddha Special (Pure Veg)', subtitle_bn: 'পেঁয়াজ-রসুন ছাড়া সাত্ত্বিক নিরামিষ রান্না', veg_rule: 'veg_only', is_active: true, sort_order: 20 },
 
-  // ---- DECOR (5 setup-only headings — no hall rental) ----
+  // ---- DECOR (6 setup-only headings — no hall rental) ----
+  { id: 'decor-shraddha_white', department_id: 'decor', title_bn: 'সাদা থিমের শ্রাদ্ধ প্যান্ডেল ও সাজসজ্জা', title_hi: 'सफेद थीम श्राद्ध पंडाल व सजावट', title_en: 'White-Theme Shraddha Pandal & Decor', subtitle_bn: 'সাদা কাপড়, রজনীগন্ধা ও শান্ত পরিবেশের ব্যবস্থা', is_active: true, sort_order: 0 },
   { id: 'decor-pandal', department_id: 'decor', title_bn: 'প্যান্ডেল ও মঞ্চ', title_hi: 'पंडाल व मंच', title_en: 'Pandal & Main Stage', is_active: true, sort_order: 1 },
   { id: 'decor-chhadnatola', department_id: 'decor', title_bn: 'ছাদনাতলা ও গায়ে হলুদ', title_hi: 'मंडप व हल्दी सजावट', title_en: 'Chhadnatola & Haldi Decor', is_active: true, sort_order: 2 },
   { id: 'decor-floral', department_id: 'decor', title_bn: 'ফুল ও গেট সাজ', title_hi: 'फूल व गेट सजावट', title_en: 'Floral Gate & Walkway', is_active: true, sort_order: 3 },
@@ -164,7 +178,11 @@ export const DEMO_HEADINGS: RateCardHeading[] = [
   { id: 'rituals-tatta', department_id: 'rituals', title_bn: 'তত্ত্ব সাজানো', title_hi: 'तत्व सज्जा (शगुन ट्रे)', title_en: 'Tatta & Shagun Tray Decoration', is_active: true, sort_order: 3 },
   { id: 'rituals-music', department_id: 'rituals', title_bn: 'সানাই ও ঢাকি', title_hi: 'शहनाई व ढाकी', title_en: 'Live Shehnai & Dhaki', is_active: true, sort_order: 4 },
 
-  // ---- OTHERS & PACKAGES (4 headings) ----
+  // ---- CAKE & BALLOON (2 headings) ----
+  { id: 'cake_balloon-balloon_decor', department_id: 'cake_balloon', title_bn: 'বেলুন ও থিম ডেকোরেশন', title_hi: 'बैलून व थीम डेकोरेशन', title_en: 'Balloon & Theme Decor', subtitle_bn: 'জন্মদিন, অন্নপ্রাশন, বিবাহবার্ষিকী ও ঘরোয়া উৎসবের সাজ', is_active: true, sort_order: 1 },
+  { id: 'cake_balloon-cakes', department_id: 'cake_balloon', title_bn: 'কেক মেনু', title_hi: 'केक मेनू', title_en: 'Cake Menu', subtitle_bn: 'এগ / এগলেস (+₹৫০) অপশন ও কেকের ওপর নাম লেখার সুবিধা', is_active: true, sort_order: 2 },
+
+  // ---- OTHERS & PACKAGES (4 headings — shown under sub-tab inside কেক ও বেলুন) ----
   { id: 'others-cards', department_id: 'others', title_bn: 'নিমন্ত্রণ কার্ড', title_hi: 'निमंत्रण कार्ड', title_en: 'Invitation Cards', is_active: true, sort_order: 1 },
   { id: 'others-cars', department_id: 'others', title_bn: 'গাড়ি ও ট্রান্সপোর্ট', title_hi: 'गाड़ी व ट्रांसपोर्ट', title_en: 'Wedding Cars & Transport', is_active: true, sort_order: 2 },
   { id: 'others-staff', department_id: 'others', title_bn: 'অতিথি আপ্যায়নের কর্মী', title_hi: 'अतिथि स्वागत स्टाफ', title_en: 'Hospitality & Service Staff', is_active: true, sort_order: 3 },
@@ -929,11 +947,119 @@ export const NON_FOOD_ITEMS: RateCardItem[] = [
   },
 ];
 
+export const OCCASION_OPTIONS = [
+  'বিয়ে',
+  'জন্মদিন',
+  'অন্নপ্রাশন',
+  'বিবাহবার্ষিকী',
+  'শ্রাদ্ধ',
+  'গৃহপ্রবেশ',
+  'ঘরোয়া অনুষ্ঠান',
+] as const;
+
+export const KOLKATA_AREA_GROUPS: { label_bn: string; areas: string[] }[] = [
+  {
+    label_bn: 'উত্তর কলকাতা',
+    areas: ['শ্যামবাজার', 'বাগবাজার', 'শোভাবাজার', 'হাতিবাগান', 'দমদম', 'নাগেরবাজার', 'বারানগর', 'সোদপুর', 'ব্যারাকপুর', 'বারাসাত'],
+  },
+  {
+    label_bn: 'মধ্য কলকাতা',
+    areas: ['কলেজ স্ট্রিট', 'শিয়ালদহ', 'মৌলালি', 'পার্ক স্ট্রিট', 'এন্টালি', 'মানিকতলা', 'কাঁকুড়গাছি', 'উল্টোডাঙা'],
+  },
+  {
+    label_bn: 'দক্ষিণ কলকাতা',
+    areas: ['বালিগঞ্জ', 'গড়িয়াহাট', 'ভবানীপুর', 'রাসবিহারী', 'কালীঘাট', 'যাদবপুর', 'টালিগঞ্জ', 'গড়িয়া', 'পাটুলি', 'বেহালা', 'ঠাকুরপুকুর', 'বারুইপুর', 'সোনারপুর'],
+  },
+  {
+    label_bn: 'সংলগ্ন / ইস্ট-ওয়েস্ট',
+    areas: ['সল্টলেক', 'নিউটাউন', 'রাজারহাট', 'কেষ্টপুর', 'হাওড়া', 'শিবপুর', 'শ্রীরামপুর', 'উত্তরপাড়া'],
+  },
+];
+
+export function isShraddhaFoodItem(item: Pick<RateCardItem, 'id' | 'code' | 'heading_id'>): boolean {
+  return (
+    item.heading_id === 'food-shraddha_veg' ||
+    /^SR-\d+/i.test(String(item.code || item.id))
+  );
+}
+
+export function isShraddhaDecorItem(item: Pick<RateCardItem, 'id' | 'code' | 'heading_id'>): boolean {
+  return (
+    item.heading_id === 'decor-shraddha_white' ||
+    /^SD-\d+/i.test(String(item.code || item.id))
+  );
+}
+
+export function isCakeItem(item: Pick<RateCardItem, 'id' | 'code' | 'heading_id' | 'department_id'>): boolean {
+  return (
+    item.heading_id === 'cake_balloon-cakes' ||
+    (item.department_id === 'cake_balloon' && /^CK-\d+/i.test(String(item.code || ''))) ||
+    /^CAKE-\d+/i.test(String(item.id || ''))
+  );
+}
+
+export const SHRADDHA_FOOD_ITEMS: RateCardItem[] = [
+  { id: 'SR-01', department_id: 'food', heading_id: 'food-shraddha_veg', code: 'SR-01', title_bn: 'সাবেকি শুক্তো (ঘি-বড়ি)', title_hi: 'पारंपरिक शुक्तो', title_en: 'Classic Bengali Shukto', desc_bn: 'পেঁয়াজ-রসুন ছাড়া সাত্ত্বিক নিরামিষ শুক্তো', desc_hi: 'बिना प्याज-लहसुन शुक्तो', desc_en: 'No onion-garlic satvik shukto', price: 32, unit: 'per_plate', veg_type: 'veg', is_active: true, sort_order: 1 },
+  { id: 'SR-02', department_id: 'food', heading_id: 'food-shraddha_veg', code: 'SR-02', title_bn: 'ঝুরি আলুভাজা (বাদামসহ)', title_hi: 'झूरी आलू भाजा', title_en: 'Crispy Jhuri Aloo Bhaja', desc_bn: 'মচমচে ঝুরি আলু ও ভাজা চিনা বাদাম', desc_hi: 'कुरकुरा झूरी आलू भाजा', desc_en: 'Crisp shoestring potato with peanuts', price: 18, unit: 'per_plate', veg_type: 'veg', is_active: true, sort_order: 2 },
+  { id: 'SR-03', department_id: 'food', heading_id: 'food-shraddha_veg', code: 'SR-03', title_bn: 'গোল আলুভাজা (সাত্ত্বিক)', title_hi: 'गोल आलू भाजा', title_en: 'Classic Round Aloo Bhaja', desc_bn: 'হালকা লবণ-হলুদে ভাজা গোল আলু', desc_hi: 'हल्के नमक-हल्दी में तला आलू', desc_en: 'Lightly spiced round potato crisps', price: 15, unit: 'per_plate', veg_type: 'veg', is_active: true, sort_order: 3 },
+  { id: 'SR-04', department_id: 'food', heading_id: 'food-shraddha_veg', code: 'SR-04', title_bn: 'কড়াইশুঁটির কচুরি (২ পিস)', title_hi: 'मटर कचौड़ी (2 पीस)', title_en: 'Peas Kochuri (2 pcs)', desc_bn: 'হিং ও মশলা দিয়ে ভরা কড়াইশুঁটির কচুরি', desc_hi: 'मटर भरवा कचौड़ी', desc_en: 'Stuffed green peas flatbread', price: 28, unit: 'per_plate', veg_type: 'veg', is_active: true, sort_order: 4 },
+  { id: 'SR-05', department_id: 'food', heading_id: 'food-shraddha_veg', code: 'SR-05', title_bn: 'সাদা লুচি (৪ পিস)', title_hi: 'सादा लूची (4 पीस)', title_en: 'Soft Plain Luchi (4 pcs)', desc_bn: 'গরম ও নরম সাবেকি লুচি', desc_hi: 'गरम नरम लूची', desc_en: 'Classic fluffy Bengali luchi', price: 24, unit: 'per_plate', veg_type: 'veg', is_active: true, sort_order: 5 },
+  { id: 'SR-06', department_id: 'food', heading_id: 'food-shraddha_veg', code: 'SR-06', title_bn: 'গোবিন্দভোগ / সরু সাদা ভাত', title_hi: 'गरम सादा भात', title_en: 'Steamed Fine White Rice', desc_bn: 'ঝরঝরে সরু চালের গরম ভাত', desc_hi: 'खिले हुए सफेद चावल', desc_en: 'Fluffy steamed fine rice', price: 25, unit: 'per_plate', veg_type: 'veg', is_active: true, sort_order: 6 },
+  { id: 'SR-07', department_id: 'food', heading_id: 'food-shraddha_veg', code: 'SR-07', title_bn: 'ভাজা সোনা মুগডাল', title_hi: 'भुनी सोना मूंग दाल', title_en: 'Roasted Sona Moong Dal', desc_bn: 'কাজু-কিশমিশ ও ঘি ফোড়নে ভাজা মুগডাল', desc_hi: 'घी व काजू-किशमिश के साथ मूंग दाल', desc_en: 'Aromatic roasted moong dal with ghee', price: 28, unit: 'per_plate', veg_type: 'veg', is_active: true, sort_order: 7 },
+  { id: 'SR-08', department_id: 'food', heading_id: 'food-shraddha_veg', code: 'SR-08', title_bn: 'ধোকার ডালনা (নিরামিষ)', title_hi: 'धोका डालना (शाकाहारी)', title_en: 'Dhokar Dalna (Pure Veg)', desc_bn: 'ছোলার ডালের বড়া দিয়ে ঘরোয়া ডালনা', desc_hi: 'चने की दाल की बढ़ी डालना', desc_en: 'Savory lentil cakes in mild gravy', price: 38, unit: 'per_plate', veg_type: 'veg', is_active: true, sort_order: 8 },
+  { id: 'SR-09', department_id: 'food', heading_id: 'food-shraddha_veg', code: 'SR-09', title_bn: 'ছানার ডালনা (পেঁয়াজ-রসুন ছাড়া)', title_hi: 'छैना डालना (सात्विक)', title_en: 'Chhanar Dalna (Satvik)', desc_bn: 'নরম ছানার কোফতা ও আলু দিয়ে ডালনা', desc_hi: 'ताजे छैने की डालना', desc_en: 'Fresh paneer dumplings in light gravy', price: 45, unit: 'per_plate', veg_type: 'veg', is_active: true, sort_order: 9 },
+  { id: 'SR-10', department_id: 'food', heading_id: 'food-shraddha_veg', code: 'SR-10', title_bn: 'আলু-পটলের ডালনা', title_hi: 'आलू-परवल डालना', title_en: 'Aloo-Potol Dalna', desc_bn: 'ভাজা পটল ও আলু দিয়ে মাখা-মাখা তরকারি', desc_hi: 'भुना परवल व आलू की सब्ज़ी', desc_en: 'Classic pointed gourd & potato curry', price: 34, unit: 'per_plate', veg_type: 'veg', is_active: true, sort_order: 10 },
+  { id: 'SR-11', department_id: 'food', heading_id: 'food-shraddha_veg', code: 'SR-11', title_bn: 'আমের / টমেটো চাটনি ও পাঁপড়', title_hi: 'आम/टमाटर चटनी व पापड़', title_en: 'Sweet Chutney & Papad', desc_bn: 'খেজুর-আমসত্ত্ব চাটনি ও ভাজা পাঁপড়', desc_hi: 'खजूर-आम चटनी व पापड़', desc_en: 'Traditional Bengali sweet chutney & papad', price: 18, unit: 'per_plate', veg_type: 'veg', is_active: true, sort_order: 11 },
+  { id: 'SR-12', department_id: 'food', heading_id: 'food-shraddha_veg', code: 'SR-12', title_bn: 'শ্রাদ্ধ ফলাহার প্লেট (দই-চিঁড়ে-ফল)', title_hi: 'श्राद्ध फलाहार प्लेट', title_en: 'Shraddha Falahar Plate (Curd & Fruits)', desc_bn: 'চিঁড়ে, টক/মিষ্টি দই, কলা, শসা, আপেল, সন্দেশ ও বাতাসা', desc_hi: 'चिवड़ा, दही, मौसमी फल, संदेश व बताशा', desc_en: 'Flattened rice, curd, seasonal fruits & sandesh', price: 110, unit: 'per_plate', veg_type: 'veg', is_active: true, sort_order: 12 },
+];
+
+export const SHRADDHA_DECOR_ITEMS: RateCardItem[] = [
+  { id: 'SD-01', department_id: 'decor', heading_id: 'decor-shraddha_white', code: 'SD-01', title_bn: 'সাদা ড্র্যাপারি শ্রাদ্ধ প্যান্ডেল', title_hi: 'सफेद कपड़ा श्राद्ध पंडाल', title_en: 'White Drapery Shraddha Pandal', desc_bn: 'শান্ত সাদা কাপড়ের ছাদ ও সাইড ওয়াল প্যান্ডেল', desc_hi: 'सादा सफेद कपड़े का पंडाल', desc_en: 'Serene all-white fabric pandal setup', price: 36, unit: 'per_sqft', meta_bn: 'ন্যূনতম ৮০০ বর্গফুট', is_active: true, sort_order: 1 },
+  { id: 'SD-02', department_id: 'decor', heading_id: 'decor-shraddha_white', code: 'SD-02', title_bn: 'সাদা ফুলের ছবির বেদি ও ব্যাকড্রপ', title_hi: 'सफेद फूलों की स्मृति वेदी', title_en: 'White Floral Memorial Backdrop', desc_bn: 'রজনীগন্ধা, সাদা গোলাপ ও দোপাটিতে সাজানো বেদি', desc_hi: 'रजनीगंधा व सफेद गुलाब की वेदी', desc_en: 'Rajnigandha & white rose portrait altar', price: 8500, unit: 'flat', is_active: true, sort_order: 2 },
+  { id: 'SD-03', department_id: 'decor', heading_id: 'decor-shraddha_white', code: 'SD-03', title_bn: 'সাদা ফুলে ছবির ফ্রেম ও মালা সাজ', title_hi: 'सफेद फूल फ्रेम व माला', title_en: 'White Floral Frame & Garland', desc_bn: 'ফটোর চারপাশে সতেজ রজনীগন্ধা ও মালা', desc_hi: 'फोटो फ्रेम हेतु ताजी सफेद माला', desc_en: 'Fresh white jasmine/rajnigandha garland', price: 1800, unit: 'flat', is_active: true, sort_order: 3 },
+  { id: 'SD-04', department_id: 'decor', heading_id: 'decor-shraddha_white', code: 'SD-04', title_bn: 'সাদা কাপড় মোড়া চেয়ার ও টেবিল সেট (প্রতি সেট)', title_hi: 'सफेद कवर कुर्सी-टेबल सेट', title_en: 'White-Draped Chair & Table Set', desc_bn: '১টি টেবিল ও ৬টি সাদা কভারযুক্ত চেয়ার', desc_hi: '1 टेबल व 6 सफेद कवर कुर्सियाँ', desc_en: '1 draped table with 6 covered chairs', price: 650, unit: 'per_set', is_active: true, sort_order: 4 },
+  { id: 'SD-05', department_id: 'decor', heading_id: 'decor-shraddha_white', code: 'SD-05', title_bn: 'ম্যাট সাদা ও ক্রিম কার্পেট ফ্লোরিং', title_hi: 'सफेद व क्रीम कारपेट', title_en: 'Soft White/Cream Carpet Flooring', desc_bn: 'বসার ও পূজার স্থানের পরিচ্ছন্ন কার্পেট', desc_hi: 'पूजा व बैठक हेतु साफ कारपेट', desc_en: 'Clean light carpet for seating & puja', price: 14, unit: 'per_sqft', is_active: true, sort_order: 5 },
+  { id: 'SD-06', department_id: 'decor', heading_id: 'decor-shraddha_white', code: 'SD-06', title_bn: 'হালকা সাদা LED আলো ও স্ট্যান্ড ফ্যান সেট', title_hi: 'सफेद लाइट व स्टैंड फैन', title_en: 'Warm White LED & Pedestal Fans', desc_bn: 'শান্ত আলোকসজ্জা ও ৪টি স্ট্যান্ড ফ্যান', desc_hi: 'सौम्य रोशनी व 4 पंखे', desc_en: 'Gentle white lighting with 4 fans', price: 5500, unit: 'per_day', is_active: true, sort_order: 6 },
+  { id: 'SD-07', department_id: 'decor', heading_id: 'decor-shraddha_white', code: 'SD-07', title_bn: 'মাইক ও শান্ত ভজন/কীর্তন সাউন্ড সেটআপ', title_hi: 'माइक व भजन साउंड सिस्टम', title_en: 'Mic & Soft Bhajan Audio Setup', desc_bn: '২টি স্পিকার, ১টি মাইক ও অপারেটর', desc_hi: '2 स्पीकर व 1 माइक ऑपरेटर सहित', desc_en: 'Clarity audio setup for prayers & bhajans', price: 4500, unit: 'per_day', is_active: true, sort_order: 7 },
+];
+
+export const BALLOON_DECOR_ITEMS: RateCardItem[] = [
+  { id: 'BL-01', department_id: 'cake_balloon', heading_id: 'cake_balloon-balloon_decor', code: 'BL-01', title_bn: 'হোম বার্থডে বেলুন ব্যাকড্রপ (ক্লাসিক)', title_hi: 'होम बर्थडे बैलून बैकड्रॉप', title_en: 'Home Birthday Balloon Backdrop', desc_bn: '১০০+ মেটালিক বেলুন, হ্যাপি বার্থডে ফয়েল ও রিবন', desc_hi: '100+ मेटैलिक बैलून व फॉयल बैनर', desc_en: '100+ metallic balloons with foil banner', price: 2499, unit: 'flat', badge_bn: 'জনপ্রিয়', is_active: true, sort_order: 1 },
+  { id: 'BL-02', department_id: 'cake_balloon', heading_id: 'cake_balloon-balloon_decor', code: 'BL-02', title_bn: 'প্যাস্টেল অর্গানিক বেলুন আর্চ ও রিং', title_hi: 'पेस्टल बैलून आर्च व रिंग', title_en: 'Pastel Organic Balloon Ring Arch', desc_bn: 'গোল্ডেন রিং স্ট্যান্ড, প্যাস্টেল বেলুন ও নিয়ন লাইট', desc_hi: 'गोल्डन रिंग, पेस्टल बैलून व नियॉन लाइट', desc_en: 'Ring stand with pastel garland & LED script', price: 4999, unit: 'flat', is_active: true, sort_order: 2 },
+  { id: 'BL-03', department_id: 'cake_balloon', heading_id: 'cake_balloon-balloon_decor', code: 'BL-03', title_bn: 'কিডস থিম বেলুন ডেকোরেশন (জঙ্গল/ইউনিকর্ন)', title_hi: 'किड्स थीम बैलून डेकोरेशन', title_en: 'Kids Theme Balloon Setup (Jungle/Unicorn)', desc_bn: 'থিম কাটআউট, ফয়েল ক্যারেক্টার ও ২০০ বেলুন আর্চ', desc_hi: 'थीम कटआउट व 200 बैलून आर्च', desc_en: 'Character cutouts & 200-balloon theme arch', price: 6500, unit: 'flat', is_active: true, sort_order: 3 },
+  { id: 'BL-04', department_id: 'cake_balloon', heading_id: 'cake_balloon-balloon_decor', code: 'BL-04', title_bn: 'বিবাহবার্ষিকী রোমান্টিক রুম ও বেলুন সাজ', title_hi: 'एनिवर्सरी रोमांटिक बैलून सज्जा', title_en: 'Anniversary Romantic Room Balloon Decor', desc_bn: 'লাল-সাদা হিলিয়াম লুক বেলুন, গোলাপ পাপড়ি ও ফেয়ারি লাইট', desc_hi: 'लाल-सफेद बैलून, गुलाब पंखुड़ियाँ व लाइट्स', desc_en: 'Red-white ceiling balloons, petals & fairy lights', price: 3200, unit: 'flat', is_active: true, sort_order: 4 },
+  { id: 'BL-05', department_id: 'cake_balloon', heading_id: 'cake_balloon-balloon_decor', code: 'BL-05', title_bn: 'অন্নপ্রাশন প্যাস্টেল ও ট্র্যাডিশনাল বেলুন মঞ্চ', title_hi: 'अन्नप्राशन बैलून व स्टेज सज्जा', title_en: 'Annaprashan Pastel & Floral Balloon Stage', desc_bn: 'শিশুর নাম ব্যানার, ফ্লোরাল বেলুন ও বসার সাজ', desc_hi: 'नाम बैनर व फ्लोरल बैलून मंच', desc_en: 'Baby name backdrop with pastel balloons', price: 5800, unit: 'flat', is_active: true, sort_order: 5 },
+  { id: 'BL-06', department_id: 'cake_balloon', heading_id: 'cake_balloon-balloon_decor', code: 'BL-06', title_bn: 'সিলিং বেলুন ও ফটো-রিবন (৫০টি)', title_hi: 'सीलिंग बैलून व फोटो रिबन', title_en: 'Ceiling Balloons with Photo Ribbons (50)', desc_bn: 'ঘরের ছাদে ঝুলন্ত বেলুন ও ছবি লাগানোর ফিতা', desc_hi: 'छत के लिए 50 बैलून व फोटो रिबन', desc_en: 'Hanging ceiling balloons with ribbon strings', price: 1499, unit: 'per_set', is_active: true, sort_order: 6 },
+  { id: 'BL-07', department_id: 'cake_balloon', heading_id: 'cake_balloon-balloon_decor', code: 'BL-07', title_bn: 'ওয়েলকাম বেলুন গেট (ফ্রি-স্ট্যান্ডিং)', title_hi: 'वेलकम बैलून गेट', title_en: 'Free-Standing Balloon Welcome Gate', desc_bn: 'দরজার সামনে ডাবল পিলার রঙিন বেলুন আর্চ', desc_hi: 'प्रवेश द्वार के लिए बैलून आर्च', desc_en: 'Double-pillar colorful entrance balloon arch', price: 2200, unit: 'flat', is_active: true, sort_order: 7 },
+];
+
+export const CAKE_ITEMS: RateCardItem[] = [
+  { id: 'CAKE-01', department_id: 'cake_balloon', heading_id: 'cake_balloon-cakes', code: 'CK-01', title_bn: 'ক্লাসিক ভ্যানিলা ফ্রেশ ক্রিম কেক', title_hi: 'क्लासिक वैनिला केक', title_en: 'Classic Vanilla Fresh Cream Cake', desc_bn: 'হালকা ভ্যানিলা স্পঞ্জ ও সিল্কি ক্রিম', desc_hi: 'मुलायम वैनिला स्पंज व क्रीम', desc_en: 'Soft vanilla sponge with fresh cream', price: 450, unit: 'flat', meta_bn: '১ পাউন্ড (৪৫০ গ্রাম)', is_active: true, sort_order: 1 },
+  { id: 'CAKE-02', department_id: 'cake_balloon', heading_id: 'cake_balloon-cakes', code: 'CK-02', title_bn: 'রিচ চকলেট ট্রাফল কেক', title_hi: 'रिच चॉकलेट ट्रफल केक', title_en: 'Rich Chocolate Truffle Cake', desc_bn: 'ডার্ক চকলেট গানাশে ও ময়েস্ট স্পঞ্জ', desc_hi: 'डार्क चॉकलेट गनाश केक', desc_en: 'Decadent dark chocolate ganache cake', price: 600, unit: 'flat', meta_bn: '১ পাউন্ড (৪৫০ গ্রাম)', badge_bn: 'জনপ্রিয়', is_active: true, sort_order: 2 },
+  { id: 'CAKE-03', department_id: 'cake_balloon', heading_id: 'cake_balloon-cakes', code: 'CK-03', title_bn: 'ব্ল্যাক ফরেস্ট চেরি কেক', title_hi: 'ब्लैक फॉरेस्ट केक', title_en: 'Black Forest Cherry Cake', desc_bn: 'চকলেট শেভিং, চেরি ও হুইপড ক্রিম', desc_hi: 'चॉकलेट व चेरी ब्लैक फॉरेस्ट', desc_en: 'Classic cherries, cream & chocolate flakes', price: 550, unit: 'flat', meta_bn: '১ পাউন্ড (৪৫০ গ্রাম)', is_active: true, sort_order: 3 },
+  { id: 'CAKE-04', department_id: 'cake_balloon', heading_id: 'cake_balloon-cakes', code: 'CK-04', title_bn: 'বাটারস্কচ প্রালিন ক্রাঞ্চ কেক', title_hi: 'बटरस्कॉच क्रंच केक', title_en: 'Butterscotch Praline Crunch Cake', desc_bn: 'ক্যারামেল ক্রাঞ্চ ও বাটারস্কচ ক্রিম', desc_hi: 'कैरामेल क्रंच बटरस्कॉच', desc_en: 'Caramelized nut crunch & rich cream', price: 520, unit: 'flat', meta_bn: '১ পাউন্ড (৪৫০ গ্রাম)', is_active: true, sort_order: 4 },
+  { id: 'CAKE-05', department_id: 'cake_balloon', heading_id: 'cake_balloon-cakes', code: 'CK-05', title_bn: 'রেড ভেলভেট ক্রিম চিজ কেক', title_hi: 'रेड वेलवेट केक', title_en: 'Red Velvet Cream Cheese Cake', desc_bn: 'মসৃণ ক্রিম চিজ লেয়ারসহ রেড ভেলভেট', desc_hi: 'क्रीम चीज़ रेड वेलवेट', desc_en: 'Velvety cocoa sponge with cream cheese', price: 750, unit: 'flat', meta_bn: '১ পাউন্ড (৪৫০ গ্রাম)', is_active: true, sort_order: 5 },
+  { id: 'CAKE-06', department_id: 'cake_balloon', heading_id: 'cake_balloon-cakes', code: 'CK-06', title_bn: 'তাজা আনারস (পাইনঅ্যাপল) কেক', title_hi: 'पाइनएप्पल केक', title_en: 'Fresh Pineapple Cake', desc_bn: 'জ্যুসি আনারস চাঙ্কস ও নরম স্পঞ্জ', desc_hi: 'रसीले अनानास वाला केक', desc_en: 'Light sponge layered with pineapple chunks', price: 480, unit: 'flat', meta_bn: '১ পাউন্ড (৪৫০ গ্রাম)', is_active: true, sort_order: 6 },
+  { id: 'CAKE-07', department_id: 'cake_balloon', heading_id: 'cake_balloon-cakes', code: 'CK-07', title_bn: 'রসমালাই ফিউশন কেক', title_hi: 'रसमलाई फ्यूजन केक', title_en: 'Rasmalai Fusion Cake', desc_bn: 'কেশর-এলাচ রসমালাই ও পেস্তা সাজ', desc_hi: 'केसर रसमलाई व पिस्ता केक', desc_en: 'Saffron cardamom rasmalai layered cake', price: 820, unit: 'flat', meta_bn: '১ পাউন্ড (৪৫০ গ্রাম)', is_active: true, sort_order: 7 },
+  { id: 'CAKE-08', department_id: 'cake_balloon', heading_id: 'cake_balloon-cakes', code: 'CK-08', title_bn: 'ফটো প্রিন্ট কাস্টম কেক', title_hi: 'फोटो प्रिंट केक', title_en: 'Edible Photo Print Custom Cake', desc_bn: 'পছন্দের ছবি ও ফ্লেভারসহ এডিবল প্রিন্ট', desc_hi: 'पसंदीदा फोटो प्रिंट वाला केक', desc_en: 'Personalized edible photo top (any flavor)', price: 950, unit: 'flat', meta_bn: '১.৫ পাউন্ড (৬৭৫ গ্রাম)', is_active: true, sort_order: 8 },
+  { id: 'CAKE-09', department_id: 'cake_balloon', heading_id: 'cake_balloon-cakes', code: 'CK-09', title_bn: 'কিডস থিম ফন্ড্যান্ট কেক', title_hi: 'किड्स थीम फॉन्डेंट केक', title_en: 'Kids Theme Fondant Cake', desc_bn: 'কার্টুন/অন্নপ্রাশন থিমের ২ পাউন্ড কেক', desc_hi: 'कार्टून या थीम 2 पाउंड केक', desc_en: 'Handcrafted theme topper cake', price: 1650, unit: 'flat', meta_bn: '২ পাউন্ড (৯০০ গ্রাম)', is_active: true, sort_order: 9 },
+  { id: 'CAKE-10', department_id: 'cake_balloon', heading_id: 'cake_balloon-cakes', code: 'CK-10', title_bn: 'টু-টিয়ার সেলিব্রেশন কেক (বিবাহবার্ষিকী/অন্নপ্রাশন)', title_hi: 'टू-टियर सेलिब्रेशन केक', title_en: 'Two-Tier Celebration Cake', desc_bn: '৩ পাউন্ডের গ্র্যান্ড ডাবল লেয়ার কেক', desc_hi: '3 पाउंड का ग्रैंड डबल टियर केक', desc_en: 'Elegant double-tier centerpiece cake', price: 2400, unit: 'flat', meta_bn: '৩ পাউন্ড (১.৩৫ কেজি)', badge_bn: 'প্রিমিয়াম', is_active: true, sort_order: 10 },
+];
+
 export function buildDefaultDynamicCatalog(): DynamicCatalogState {
   return {
     departments: DEMO_DEPARTMENTS,
     headings: DEMO_HEADINGS,
-    items: [...DAY_MEAL_PACKAGES, ...READY_MADE_PLATES, ...FOOD_ITEMS, ...NON_FOOD_ITEMS],
+    items: [
+      ...DAY_MEAL_PACKAGES,
+      ...READY_MADE_PLATES,
+      ...FOOD_ITEMS,
+      ...SHRADDHA_FOOD_ITEMS,
+      ...NON_FOOD_ITEMS,
+      ...SHRADDHA_DECOR_ITEMS,
+      ...BALLOON_DECOR_ITEMS,
+      ...CAKE_ITEMS,
+    ],
     fishMatrix: DEFAULT_FISH_MATRIX,
     defaultInclusions: DEFAULT_INCLUSIONS,
     lastSavedIST: getNowISTTimestamp(),

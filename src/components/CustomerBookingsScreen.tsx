@@ -180,7 +180,7 @@ export function CustomerBookingsScreen({
         amountINR: bd.dueAtVisit,
         customerName: booking.customer_name,
         phone: booking.phone,
-        description: `90% Visit Payment - ${booking.booking_id}`,
+        description: `Post-Visit Balance Payment - ${booking.booking_id}`,
         razorpayKeyId: settings.Razorpay_Key_ID,
         brandName: settings.Brand_Name_EN,
       });
@@ -189,7 +189,7 @@ export function CustomerBookingsScreen({
         return;
       }
       await record90PercentPayment(booking.booking_id, pay.reference);
-      onToast(lang === 'bn' ? '✓ ৯০% পেমেন্ট সফল! কাজ বুক করা হয়েছে।' : '90% paid! Jobs dispatched.');
+      onToast(lang === 'bn' ? '✓ পেমেন্ট সফল! কাজ বুক করা হয়েছে।' : 'Payment completed! Jobs dispatched.');
       if (session) await loadBookings(session.phone);
     } finally {
       setBusyId(null);
@@ -574,7 +574,7 @@ export function CustomerBookingsScreen({
                   </div>
                 )}
 
-                {/* Stage 4: Pay 90% Online (Zero Cash) */}
+                {/* Stage 4: Pay Remaining Balance Online (Zero Cash) */}
                 {booking.status === 'ORDER_CONFIRMED_DUE_90' && booking.paid_90_amount === 0 && (
                   <button
                     type="button"

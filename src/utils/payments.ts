@@ -33,25 +33,28 @@ export function computeOrderSubtotal(
   return items.reduce((sum, it) => sum + computeItemLineTotal(it), 0);
 }
 
+export const BOOKING_FEE = 501;
+
 /**
- * Exact Shubhokkhon payment split formula:
- * - tenPercent = Math.round(finalTotal * 0.10)
- * - ninetyPercent = Math.round(finalTotal * 0.90)
- * - If pencilFee <= tenPercent:
- *     dueAtVisit = ninetyPercent
- *     dueAtEnd = finalTotal - ninetyPercent - pencilFee (equals tenPercent - pencilFee)
- * - Else (small order where pencilFee > tenPercent):
- *     excessAdvance = pencilFee - tenPercent
- *     dueAtVisit = Math.max(0, finalTotal - pencilFee)
- *     dueAtEnd = 0
+ * Strictly allows Executive or Admin ONLY to override minimum/maximum guest counts.
+ * Customers, logged-out visitors, and Vendors always return false.
+ */
+export function isStaffGuestOverrideRole(role?: string | null): boolean {
+  const r = String(role || '').trim().toLowerCase();
+  return r === 'exec' || r === 'executive' || r === 'admin';
+}
+
+/**
+ * Flat ₹501 Shubhokkhon booking rule (no 10%/90% pencil advance split):
+ * - Customer always pays flat ₹501 now (hard-locked).
+ * - Remaining estimated balance (payable post home-visit agreement) = Math.max(0, finalTotal - 501).
  *
- * Verified examples:
- * - Total ₹5,00,000, Pencil ₹10,000 -> Visit 90%: ₹4,50,000, End: ₹40,000 (Sum = ₹5,00,000)
- * - Total ₹60,000, Pencil ₹10,000 (10%=₹6,000, excess=₹4,000) -> Visit: ₹50,000, End: ₹0 (Sum = ₹60,000)
+ * Verified example:
+ * - Total ₹37,500 (₹250 × 150) -> Booking Fee: ₹501, Remaining: ₹36,999
  */
 export function calculatePaymentBreakdown(
   finalTotalInput: number,
-  pencilFeeInput: number,
+  _pencilFeeInput = BOOKING_FEE,
   discountInput = 0,
   subtotalInput?: number
 ): PaymentBreakdown {
@@ -61,50 +64,30 @@ export function calculatePaymentBreakdown(
       ? Math.max(0, Math.round(subtotalInput))
       : Math.max(0, Math.round(finalTotalInput + discount));
   const finalTotal = Math.max(0, Math.round(finalTotalInput));
-  const pencilFee = Math.max(0, Math.round(pencilFeeInput));
-
-  const tenPercent = Math.round(finalTotal * 0.1);
-  const ninetyPercent = Math.round(finalTotal * 0.9);
-
-  if (pencilFee <= tenPercent) {
-    const dueAtVisit = ninetyPercent;
-    const dueAtEnd = Math.max(0, finalTotal - ninetyPercent - pencilFee);
-    return {
-      subtotal,
-      discount,
-      finalTotal,
-      pencilFee,
-      tenPercent,
-      ninetyPercent,
-      excessAdvance: 0,
-      dueAtVisit,
-      dueAtEnd,
-    };
-  }
-
-  const excessAdvance = pencilFee - tenPercent;
+  const pencilFee = BOOKING_FEE;
   const dueAtVisit = Math.max(0, finalTotal - pencilFee);
+
   return {
     subtotal,
     discount,
     finalTotal,
     pencilFee,
-    tenPercent,
-    ninetyPercent,
-    excessAdvance,
+    tenPercent: 0,
+    ninetyPercent: 0,
+    excessAdvance: 0,
     dueAtVisit,
     dueAtEnd: 0,
   };
 }
 
 /**
- * Computes full live breakdown directly from a Booking object.
+ * Computes full live breakdown directly from a Booking object using the flat ₹501 rule.
  */
 export function getBookingBreakdown(booking: Booking): PaymentBreakdown {
   const subtotal = computeOrderSubtotal(booking.items);
   const discount = Math.max(0, Math.round(booking.discount_amount || 0));
   const finalTotal = Math.max(0, subtotal - discount);
-  return calculatePaymentBreakdown(finalTotal, booking.pencil_fee || 0, discount, subtotal);
+  return calculatePaymentBreakdown(finalTotal, BOOKING_FEE, discount, subtotal);
 }
 
 /**

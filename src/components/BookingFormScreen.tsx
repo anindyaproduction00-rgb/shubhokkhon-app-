@@ -47,6 +47,9 @@ interface BookingFormScreenProps {
   lang: Language;
   settings: AppSettings;
   shortlist: ShortlistItem[];
+  selectedArea?: string;
+  nearestLocation?: string;
+  initialGuestCount?: number;
   onBack: () => void;
   onBookingCreated: (booking: Booking) => void;
   onToast: (message: string, type?: 'success' | 'error') => void;
@@ -56,6 +59,9 @@ export function BookingFormScreen({
   lang,
   settings,
   shortlist,
+  selectedArea = '',
+  nearestLocation = '',
+  initialGuestCount = 150,
   onBack,
   onBookingCreated,
   onToast,
@@ -81,11 +87,15 @@ export function BookingFormScreen({
   const [phone, setPhone] = useState('');
   const [eventType, setEventType] = useState(eventTypes[0]);
   const [eventDate, setEventDate] = useState(minEventDate);
-  const [address, setAddress] = useState('');
-  const [landmark, setLandmark] = useState('');
+  const [address, setAddress] = useState(selectedArea || '');
+  const [landmark, setLandmark] = useState(nearestLocation || '');
   const [pinCode, setPinCode] = useState('');
-  const [kolkataZone, setKolkataZone] = useState(zones[0] || 'দক্ষিণ কলকাতা');
-  const [guestCount, setGuestCount] = useState('150');
+  const [kolkataZone, setKolkataZone] = useState(
+    selectedArea && zones.some((z) => selectedArea.includes(z))
+      ? zones.find((z) => selectedArea.includes(z)) || zones[0] || 'দক্ষিণ কলকাতা'
+      : zones[0] || 'দক্ষিণ কলকাতা'
+  );
+  const [guestCount, setGuestCount] = useState(String(Math.max(150, initialGuestCount || 150)));
   const [makeupTime, setMakeupTime] = useState(makeupTimes[3] || makeupTimes[0]);
   const [makeupCount, setMakeupCount] = useState('2');
   const [visitDate, setVisitDate] = useState(minVisitDate);
@@ -109,9 +119,10 @@ export function BookingFormScreen({
   const needsMakeup = shortlist.some((i) => i.category === 'Beauty_Memory');
   const maxVisitDate = eventDate ? addDaysIST(eventDate, -2) : '';
 
+  const bookingFee = 501;
   const upiLink = `upi://pay?pa=${encodeURIComponent(settings.UPI_ID)}&pn=${encodeURIComponent(
     settings.UPI_Payee_Name
-  )}&am=${settings.Pencil_Fee}&cu=INR&tn=Shubhokkhon_Pencil`;
+  )}&am=${bookingFee}&cu=INR&tn=Shubhokkhon_Booking_501`;
 
   const handleSendOTP = async () => {
     const cleanPhone = phone.replace(/\D/g, '');
@@ -220,7 +231,7 @@ export function BookingFormScreen({
         consent_otp_verified: true,
         consent_otp_timestamp_ist: otpVerifiedTS || getNowISTTimestamp(),
         policy_version: 'SHK-FAIR-POLICY-v2.0',
-        pencil_fee: settings.Pencil_Fee,
+        pencil_fee: bookingFee,
         pencil_utr_or_ref: ref,
         pencil_payment_mode: mode,
       },
@@ -241,10 +252,10 @@ export function BookingFormScreen({
     setIsSubmitting(true);
     try {
       const pay = await initiateDigitalPayment({
-        amountINR: settings.Pencil_Fee,
+        amountINR: bookingFee,
         customerName: customerName.trim(),
         phone: phone.replace(/\D/g, ''),
-        description: 'Shubhokkhon Pencil Booking Advance',
+        description: 'Shubhokkhon Flat ₹501 Home-Visit Booking Fee',
         razorpayKeyId: settings.Razorpay_Key_ID,
         brandName: settings.Brand_Name_EN,
       });
@@ -291,11 +302,19 @@ export function BookingFormScreen({
         </button>
         <h2 className="text-[19px] font-bold text-[#0D254C]">
           {lang === 'bn'
-            ? 'পেন্সিল বুকিং ও OTP সম্মতি'
+            ? 'ফ্ল্যাট ₹৫০১ বুকিং ও OTP সম্মতি'
             : lang === 'hi'
-            ? 'पेंसिल बुकिंग व OTP सहमति'
-            : 'Pencil Booking & OTP Consent'}
+            ? 'फ्लैट ₹501 बुकिंग व OTP सहमति'
+            : 'Flat ₹501 Booking & OTP Consent'}
         </h2>
+      </div>
+
+      <div className="rounded-2xl bg-[#FFF5DE] border border-[#C89B3C] px-4 py-3 text-[14px] font-bold text-[#640E1A] leading-snug">
+        {lang === 'bn'
+          ? 'আপনার মোট বিল যতই হোক, এখন কেবলমাত্র ফ্ল্যাট ₹৫০১ বুকিং নেওয়া হবে (এর বেশি নয়)। বুকিংয়ের ৪৮ ঘণ্টার মধ্যে আমাদের এক্সিকিউটিভ আপনার বাড়িতে ভিজিট করবেন।'
+          : lang === 'hi'
+          ? 'आपका कुल बिल चाहे जितना भी हो, अभी केवल फ्लैट ₹501 बुकिंग ली जाएगी (इससे अधिक नहीं)। बुकिंग के 48 घंटे के भीतर हमारे एग्जीक्यूटिव आपके घर विज़िट करेंगे।'
+          : 'No matter your total estimate, only a flat ₹501 booking fee is charged now (never more). Our executive will visit your home within 48 hours.'}
       </div>
 
       {/* Step 1: Details */}
@@ -378,9 +397,10 @@ export function BookingFormScreen({
             </label>
             <input
               type="number"
-              min={20}
+              min={150}
               value={guestCount}
               onChange={(e) => setGuestCount(e.target.value)}
+              onBlur={() => setGuestCount(String(Math.max(150, Number(guestCount) || 150)))}
               className={inputCls()}
             />
           </div>
@@ -426,11 +446,24 @@ export function BookingFormScreen({
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-[14px] font-semibold mb-1">Landmark *</label>
+            <label className="block text-[14px] font-semibold mb-1">
+              {lang === 'bn'
+                ? 'নিকটবর্তী পরিচিত স্থান (Nearest Location) *'
+                : lang === 'hi'
+                ? 'निकटतम प्रसिद्ध स्थान (Nearest Location) *'
+                : 'Nearest Location / Landmark *'}
+            </label>
             <input
               type="text"
               value={landmark}
               onChange={(e) => setLandmark(e.target.value)}
+              placeholder={
+                lang === 'bn'
+                  ? 'যেমন: মেট্রো গেট, মন্দির বা মোড়'
+                  : lang === 'hi'
+                  ? 'जैसे: मेट्रो गेट, मंदिर या मोड़'
+                  : 'e.g. Metro gate, temple, crossing'
+              }
               className={inputCls(errors.address)}
             />
           </div>
@@ -520,10 +553,10 @@ export function BookingFormScreen({
           />
           <span className="text-[15px] font-semibold leading-snug">
             {lang === 'bn'
-              ? `আমি উপরের ন্যায্য শর্তাবলী ও ${formatINR(settings.Pencil_Fee, lang)} পেন্সিল টোকেন অগ্রিমের নিয়ম পড়ে সম্মত হলাম।`
+              ? `আমি উপরের ন্যায্য শর্তাবলী ও ফ্ল্যাট ${formatINR(bookingFee, lang)} বুকিং ফি-এর নিয়ম পড়ে সম্মত হলাম।`
               : lang === 'hi'
-              ? `मैंने उपरोक्त शर्तें और ${formatINR(settings.Pencil_Fee, lang)} पेंसिल टोकन नियम पढ़कर सहमति दी।`
-              : `I have read and accept the fair booking terms and ${formatINR(settings.Pencil_Fee, lang)} pencil token advance.`}
+              ? `मैंने उपरोक्त शर्तें और फ्लैट ${formatINR(bookingFee, lang)} बुकिंग शुल्क का नियम पढ़कर सहमति दी।`
+              : `I have read and accept the fair booking terms and flat ${formatINR(bookingFee, lang)} booking fee.`}
           </span>
         </label>
         {errors.consent && <p className="text-[13px] text-[#B3261E] font-semibold">{errors.consent}</p>}
@@ -584,7 +617,7 @@ export function BookingFormScreen({
             3. {t.pencilFeeLabel}
           </h3>
           <span className="px-3 py-1 rounded-full bg-[#FBF1E4] border border-[#C89B3C] text-[#8B1E2D] font-bold">
-            {formatINR(settings.Pencil_Fee, lang)}
+            {formatINR(bookingFee, lang)}
           </span>
         </div>
 
@@ -618,7 +651,7 @@ export function BookingFormScreen({
               className="w-full min-h-[54px] rounded-2xl bg-[#8B1E2D] disabled:bg-[#CBBAB2] text-white text-[16.5px] font-bold inline-flex items-center justify-center gap-2"
             >
               {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <ShieldCheck className="w-5 h-5" />}
-              {t.payNowOnline} ({formatINR(settings.Pencil_Fee, lang)})
+              {t.payNowOnline} ({formatINR(bookingFee, lang)})
             </button>
           </div>
         ) : (
@@ -673,7 +706,7 @@ export function BookingFormScreen({
               className="w-full min-h-[54px] rounded-2xl bg-[#8B1E2D] disabled:bg-[#CBBAB2] text-white text-[16.5px] font-bold inline-flex items-center justify-center gap-2"
             >
               {isSubmitting && <Loader2 className="w-5 h-5 animate-spin" />}
-              {lang === 'bn' ? 'পেন্সিল বুকিং সম্পন্ন করুন' : 'Complete Pencil Booking'}
+              {lang === 'bn' ? 'ফ্ল্যাট ₹৫০১ বুকিং সম্পন্ন করুন' : lang === 'hi' ? 'फ्लैट ₹501 बुकिंग पूरी करें' : 'Complete Flat ₹501 Booking'}
             </button>
           </div>
         )}

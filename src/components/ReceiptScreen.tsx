@@ -36,7 +36,7 @@ export function ReceiptScreen({
     `${t.finalTotalLabel}: ${formatINR(bd.finalTotal)}`,
     `${t.pencilFeeLabel}: ${formatINR(booking.pencil_fee)}`,
     `${t.dueAtVisitLabel}: ${formatINR(bd.dueAtVisit)}`,
-    `${t.dueAtEndLabel}: ${formatINR(bd.dueAtEnd)}`,
+    ...(bd.dueAtEnd > 0 ? [`${t.dueAtEndLabel}: ${formatINR(bd.dueAtEnd)}`] : []),
     `Status: ${STATUS_LABELS[booking.status][lang]}`,
     t.zeroCashWarning,
   ].join('\n');
@@ -150,11 +150,11 @@ export function ReceiptScreen({
               <strong>{formatINR(booking.pencil_fee, lang)}</strong>
             </div>
             <div className="flex justify-between">
-              <span>90% Visit Paid ({booking.paid_90_ref || '—'})</span>
+              <span>{lang === 'bn' ? 'ভিজিট-পরবর্তী পেমেন্ট' : lang === 'hi' ? 'विज़िट के बाद भुगतान' : 'Post-Visit Paid'} ({booking.paid_90_ref || '—'})</span>
               <strong>{formatINR(booking.paid_90_amount, lang)}</strong>
             </div>
             <div className="flex justify-between">
-              <span>Final Paid ({booking.paid_final_ref || '—'})</span>
+              <span>{lang === 'bn' ? 'চূড়ান্ত পেমেন্ট' : lang === 'hi' ? 'अंतिम भुगतान' : 'Final Paid'} ({booking.paid_final_ref || '—'})</span>
               <strong>{formatINR(booking.paid_final_amount, lang)}</strong>
             </div>
             {booking.refunded_amount > 0 && (

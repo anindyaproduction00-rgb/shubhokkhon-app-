@@ -117,6 +117,15 @@ export interface CustomMenuSelection {
   perPlateTotal: number;
 }
 
+export type OccasionKey =
+  | 'বিয়ে'
+  | 'জন্মদিন'
+  | 'অন্নপ্রাশন'
+  | 'বিবাহবার্ষিকী'
+  | 'শ্রাদ্ধ'
+  | 'গৃহপ্রবেশ'
+  | 'ঘরোয়া অনুষ্ঠান';
+
 export interface ShortlistItem {
   code: string;
   category: CategoryKey;
@@ -134,6 +143,9 @@ export interface ShortlistItem {
   vegType?: 'veg' | 'nonveg';
   isReadyMadePlate?: boolean;
   isDayMeal?: boolean;
+  cakeEggless?: boolean;
+  cakeMessage?: string;
+  cakeWeight?: string;
   customMenu?: CustomMenuSelection;
 }
 
@@ -359,7 +371,8 @@ export type DepartmentIconKey =
   | 'briefcase'
   | 'crown'
   | 'gift'
-  | 'music';
+  | 'music'
+  | 'cake';
 
 export interface RateCardDepartment {
   id: string;
@@ -444,10 +457,13 @@ export interface SelectionOrderItem {
   unit: PriceUnit | 'জন';
   unitPrice: number;
   qty: number;
+  lineTotal?: number;
   note: string;
   fishName?: string;
   cookStyle?: string;
   vegType?: 'veg' | 'nonveg';
+  cakeEggless?: boolean;
+  cakeMessage?: string;
 }
 
 export interface SelectionOrderPayload {
@@ -461,6 +477,21 @@ export interface SelectionOrderPayload {
   discountAmount: number;
   pencilFee: number;
   utr: string;
+  occasion?: OccasionKey | string;
+  selectedArea?: string;
+  nearestLocation?: string;
+  guestOverride?: boolean;
+  overrideReason?: string;
+  overriddenBy?: string;
+  perPlateTotal?: number;
+  foodTotal?: number;
+  otherDeptsTotal?: number;
+  grandTotal?: number;
+  pay?: {
+    pencilFee: number;
+    dueAtVisit: number;
+    finalTotal: number;
+  };
   items: SelectionOrderItem[];
 }
 

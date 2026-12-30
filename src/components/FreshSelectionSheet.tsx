@@ -15,9 +15,11 @@ import {
   Printer,
   Save,
   ShieldAlert,
+  ShieldCheck,
   Sun,
   Trash2,
 } from 'lucide-react';
+import { BOOKING_FEE } from '../config';
 import { DEFAULT_INCLUSIONS, isDayMealCode } from '../data/demoCatalog';
 import { BRAND_NAMES, formatUnitLabel, getBrandTagline, pickText } from '../i18n/translations';
 import {
@@ -29,6 +31,7 @@ import type {
   AppSettings,
   DynamicCatalogState,
   Language,
+  OccasionKey,
   SavedSelectionOrder,
   SelectionOrderItem,
   ShortlistItem,
@@ -42,7 +45,7 @@ import {
   getTodayIST,
   toLocalDigits,
 } from '../utils/dateIST';
-import { calculatePaymentBreakdown } from '../utils/payments';
+import { calculatePaymentBreakdown, isStaffGuestOverrideRole } from '../utils/payments';
 import { ShubhokkhonLogo } from './ShubhokkhonLogo';
 
 interface FreshSelectionSheetProps {
@@ -51,7 +54,14 @@ interface FreshSelectionSheetProps {
   catalog: DynamicCatalogState;
   shortlist: ShortlistItem[];
   initialGuestCount?: number;
+  onGuestCountChange?: (next: number) => void;
   staffSession?: StaffSession | null;
+  occasion?: OccasionKey;
+  selectedArea?: string;
+  nearestLocation?: string;
+  onChangeNearestLocation?: (loc: string) => void;
+  overrideReason?: string;
+  onOverrideReasonChange?: (reason: string) => void;
   onUpdateQty: (code: string, qty: number) => void;
   onRemoveItem: (code: string) => void;
   onAddMore: () => void;
@@ -62,11 +72,12 @@ interface FreshSelectionSheetProps {
 const DEPT_LABELS_BN: Record<string, string> = {
   food: 'খাওয়াদাওয়া',
   day_meals: 'সকাল ও দুপুরের ঘরোয়া খাবার (২৫–৫০ জন)',
-  decor: 'ডেকোরেশন ও ব্যবস্থাপনা',
-  makeup: 'মেকআপ ও সাজগোজ',
+  decor: 'ডেকোরেশন',
+  makeup: 'মেকআপ',
   photo: 'ফটো ও ভিডিও',
   rituals: 'আচার-অনুষ্ঠান',
-  others: 'অন্যান্য ও প্যাকেজ',
+  cake_balloon: 'কেক ও বেলুন',
+  others: 'গাড়ি, কার্ড ও অন্যান্য',
 };
 
 const DAY_MEAL_HEADINGS_ORDER = [
@@ -74,10 +85,6 @@ const DAY_MEAL_HEADINGS_ORDER = [
   'দুপুরের নিরামিষ খাবার (২৫–৫০ জন)',
   'দুপুরের আমিষ খাবার (২৫–৫০ জন)',
 ] as const;
-
-function clampDayMealQty(val: number): number {
-  return Math.min(50, Math.max(25, Math.round(Number.isFinite(val) ? val : 25)));
-}
 
 function getDayMealSectionTitle(item: ShortlistItem): string {
   const upper = String(item.code || '').toUpperCase();
@@ -99,6 +106,7 @@ function inferDeptId(item: ShortlistItem): string {
   if (item.category === 'Beauty_Memory') {
     return item.code.startsWith('PH-') ? 'photo' : 'makeup';
   }
+  if (/^(BL|CAKE)-/i.test(item.code)) return 'cake_balloon';
   return 'others';
 }
 
@@ -109,19 +117,34 @@ function isStarterFoodItem(item: ShortlistItem): boolean {
   );
 }
 
+const FLAT_BOOKING_BANNER =
+  'আপনার মোট বিল যতই হোক, এখন কেবলমাত্র ফ্ল্যাট ₹৫০১ বুকিং নেওয়া হবে (এর বেশি নয়)। বুকিংয়ের ৪৮ ঘণ্টার মধ্যে আমাদের এক্সিকিউটিভ আপনার বাড়িতে ভিজিট করবেন।';
+
 export function FreshSelectionSheet({
   lang,
   settings,
   catalog,
   shortlist,
   initialGuestCount = 150,
+  onGuestCountChange,
   staffSession,
+  occasion = 'বিয়ে',
+  selectedArea = '',
+  nearestLocation: propNearestLocation = '',
+  onChangeNearestLocation,
+  overrideReason: propOverrideReason = '',
+  onOverrideReasonChange,
   onUpdateQty,
   onRemoveItem,
   onAddMore,
   onBack,
   onToast,
 }: FreshSelectionSheetProps) {
+  const canOverrideGuests = isStaffGuestOverrideRole(staffSession?.role);
+  const clampDayMealQty = (val: number): number => {
+    const safe = Math.round(Number.isFinite(val) ? val : 25);
+    return canOverrideGuests ? Math.max(1, safe) : Math.min(50, Math.max(25, safe));
+  };
   const minEventDate = getMinEventDateIST(settings.Min_Advance_Days);
   const [liveIST, setLiveIST] = useState<string>(() => getNowISTTimestamp());
 
@@ -135,14 +158,45 @@ export function FreshSelectionSheet({
   // Metadata fields
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
-  const [customerAddress, setCustomerAddress] = useState('');
+  const [customerAddress, setCustomerAddress] = useState(selectedArea || '');
+  const [localNearestLocation, setLocalNearestLocation] = useState(propNearestLocation);
+  const nearestLocation = onChangeNearestLocation ? propNearestLocation : localNearestLocation;
+  const setNearestLocation = (v: string) => {
+    if (onChangeNearestLocation) onChangeNearestLocation(v);
+    else setLocalNearestLocation(v);
+  };
   const [eventDate, setEventDate] = useState(minEventDate);
   const [executiveName, setExecutiveName] = useState(
-    staffSession?.role === 'exec' ? staffSession.name : ''
+    staffSession?.role === 'exec' || staffSession?.role === 'admin' ? staffSession.name : ''
   );
-  const [guestCount, setGuestCount] = useState<number>(Math.max(150, initialGuestCount || 150));
+  const [localGuestCount, setLocalGuestCount] = useState<number>(
+    canOverrideGuests ? Math.max(1, initialGuestCount || 150) : Math.max(150, initialGuestCount || 150)
+  );
+  const guestCount = canOverrideGuests
+    ? Math.max(1, Math.round(localGuestCount || 1))
+    : Math.max(150, Math.round(localGuestCount || 150));
+  const updateGuestCount = (next: number) => {
+    const clamped = canOverrideGuests
+      ? Math.max(1, Math.round(Number.isFinite(next) ? next : 1))
+      : Math.max(150, Math.round(Number.isFinite(next) ? next : 150));
+    setLocalGuestCount(clamped);
+    onGuestCountChange?.(clamped);
+  };
+  const [localOverrideReason, setLocalOverrideReason] = useState(propOverrideReason);
+  const overrideReason = onOverrideReasonChange ? propOverrideReason : localOverrideReason;
+  const setOverrideReason = (v: string) => {
+    if (onOverrideReasonChange) onOverrideReasonChange(v);
+    else setLocalOverrideReason(v);
+  };
   const [discountAmount, setDiscountAmount] = useState<number>(0);
   const [utr, setUtr] = useState('');
+
+  // Re-clamp immediately if staff logs out
+  useEffect(() => {
+    if (!canOverrideGuests && localGuestCount < 150) {
+      setLocalGuestCount(150);
+    }
+  }, [canOverrideGuests, localGuestCount]);
 
   // Save state
   const [saving, setSaving] = useState(false);
@@ -187,7 +241,9 @@ export function FreshSelectionSheet({
     const mainCoursePerPlate = mainCourse.reduce((sum, i) => sum + (i.base_price || 0), 0);
     const perPlateTotal = startersPerPlate + mainCoursePerPlate;
     const hasFood = starters.length > 0 || mainCourse.length > 0;
-    const safeGuests = Math.max(150, Math.round(guestCount || 150));
+    const safeGuests = canOverrideGuests
+      ? Math.max(1, Math.round(guestCount || 1))
+      : Math.max(150, Math.round(guestCount || 150));
     const foodTotal = hasFood ? perPlateTotal * safeGuests : 0;
 
     const dayMealsTotal = dayMeals.reduce(
@@ -205,7 +261,7 @@ export function FreshSelectionSheet({
     const grandTotal = Math.max(0, subtotal - cleanDiscount);
     const paymentSplit = calculatePaymentBreakdown(
       grandTotal,
-      settings.Pencil_Fee,
+      BOOKING_FEE,
       cleanDiscount,
       subtotal
     );
@@ -229,13 +285,14 @@ export function FreshSelectionSheet({
       grandTotal,
       paymentSplit,
     };
-  }, [shortlist, guestCount, discountAmount, settings.Pencil_Fee]);
+  }, [shortlist, guestCount, discountAmount, canOverrideGuests]);
 
   const buildPayloadItems = (): SelectionOrderItem[] => {
     const items: SelectionOrderItem[] = [];
     for (const item of shortlist) {
       const dept = inferDeptId(item);
       if (dept === 'day_meals') {
+        const qty = clampDayMealQty(item.qty || 25);
         items.push({
           department: 'day_meals',
           section: item.section || getDayMealSectionTitle(item),
@@ -243,7 +300,8 @@ export function FreshSelectionSheet({
           name: pickText('bn', item.title_bn, item.title_hi, item.title_en),
           unit: 'জন',
           unitPrice: item.base_price,
-          qty: clampDayMealQty(item.qty || 25),
+          qty,
+          lineTotal: item.base_price * qty,
           note: item.note || '',
           ...(item.vegType ? { vegType: item.vegType } : {}),
         });
@@ -259,12 +317,18 @@ export function FreshSelectionSheet({
             unit: 'per_plate',
             unitPrice: dish.rate_per_plate,
             qty: groups.safeGuests,
+            lineTotal: dish.rate_per_plate * groups.safeGuests,
             note: '',
             vegType: dish.veg_type,
           });
         }
         continue;
       }
+      const qty = dept === 'food' ? groups.safeGuests : Math.max(1, Math.round(item.qty || 1));
+      const cakeMeta =
+        dept === 'cake_balloon' && (item.cakeEggless !== undefined || item.cakeMessage)
+          ? `${item.cakeEggless ? 'এগলেস' : 'এগ'}${item.cakeMessage ? ` | বার্তা: ${item.cakeMessage}` : ''}`
+          : '';
       items.push({
         department: dept,
         section:
@@ -278,11 +342,14 @@ export function FreshSelectionSheet({
         name: pickText('bn', item.title_bn, item.title_hi, item.title_en),
         unit: item.price_unit,
         unitPrice: item.base_price,
-        qty: dept === 'food' ? groups.safeGuests : Math.max(1, Math.round(item.qty || 1)),
-        note: item.note || '',
+        qty,
+        lineTotal: item.base_price * qty,
+        note: [item.note, cakeMeta].filter(Boolean).join(' • '),
         ...(item.fishName ? { fishName: item.fishName } : {}),
         ...(item.cookStyle ? { cookStyle: item.cookStyle } : {}),
         ...(item.vegType ? { vegType: item.vegType } : {}),
+        ...(item.cakeEggless !== undefined ? { cakeEggless: item.cakeEggless } : {}),
+        ...(item.cakeMessage ? { cakeMessage: item.cakeMessage } : {}),
       });
     }
     return items;
@@ -314,11 +381,16 @@ export function FreshSelectionSheet({
         );
         return;
       }
-      if (groups.hasFood && guestCount < 150) {
-        onToast('খাওয়াদাওয়ার অর্ডার কপির জন্য সর্বনিম্ন ১৫০ জন অতিথি আবশ্যক।', 'error');
+      if (groups.hasFood && !canOverrideGuests && groups.safeGuests < 150) {
+        onToast('ন্যূনতম ১৫০ জন — এর কম করতে এক্সিকিউটিভ বা অ্যাডমিন লগইন প্রয়োজন', 'error');
         return;
       }
     }
+
+    const isOverrideActive =
+      canOverrideGuests &&
+      ((groups.hasFood && groups.safeGuests < 150) ||
+        groups.dayMeals.some((d) => d.qty < 25 || d.qty > 50));
 
     setSaving(true);
     try {
@@ -331,8 +403,14 @@ export function FreshSelectionSheet({
         mode,
         guestCount: groups.safeGuests,
         discountAmount: groups.cleanDiscount,
-        pencilFee: settings.Pencil_Fee,
+        pencilFee: BOOKING_FEE,
         utr: utr.trim(),
+        occasion,
+        selectedArea: selectedArea || customerAddress.trim(),
+        nearestLocation: nearestLocation.trim(),
+        guestOverride: isOverrideActive,
+        overrideReason: isOverrideActive ? overrideReason.trim() : '',
+        overriddenBy: isOverrideActive ? staffSession?.name || staffSession?.id || '' : '',
         items: buildPayloadItems(),
       });
 
@@ -364,30 +442,47 @@ export function FreshSelectionSheet({
 
   // Zero third-party vendor details anywhere in customer WhatsApp share!
   const handleWhatsAppShare = () => {
+    const isOverrideActive =
+      canOverrideGuests &&
+      ((groups.hasFood && groups.safeGuests < 150) ||
+        groups.dayMeals.some((d) => d.qty < 25 || d.qty > 50));
+
     const lines: string[] = [
       `*${BRAND_NAMES.bn} — তাজা সিলেকশন ও এস্টিমেট শিট*`,
       getBrandTagline('bn', settings),
       `রেফারেন্স: ${previewBookingId}`,
       `তারিখ (IST): ${savedAtIST || liveIST}`,
+      `অনুষ্ঠানের ধরন: ${occasion}`,
+      selectedArea ? `এলাকা: ${selectedArea}` : '',
+      nearestLocation ? `নিকটবর্তী পরিচিত স্থান: ${nearestLocation}` : '',
       customerName ? `নাম: ${customerName}` : '',
       eventDate ? `অনুষ্ঠানের তারিখ: ${eventDate}` : '',
+      isOverrideActive
+        ? `স্টাফ ওভাররাইড: ${staffSession?.name || ''}${overrideReason ? ` (${overrideReason})` : ''}`
+        : '',
       '',
     ].filter(Boolean);
 
     if (groups.starters.length > 0) {
-      lines.push(`*১. সন্ধ্যার স্টার্টার*`);
+      lines.push(`*১. সন্ধ্যার স্টার্টার (${groups.safeGuests} জন)*`);
       groups.starters.forEach((s) =>
-        lines.push(`• ${s.title_bn} — ₹${s.base_price}`)
+        lines.push(
+          `• ${s.title_bn} — ₹${s.base_price} × ${groups.safeGuests} জন = ₹${(
+            s.base_price * groups.safeGuests
+          ).toLocaleString('en-IN')}`
+        )
       );
       lines.push(`স্টার্টার প্রতি প্লেট: ₹${groups.startersPerPlate}`);
       lines.push('');
     }
 
     if (groups.mainCourse.length > 0) {
-      lines.push(`*২. মেইন কোর্স*`);
+      lines.push(`*২. মেইন কোর্স (${groups.safeGuests} জন)*`);
       groups.mainCourse.forEach((m) =>
         lines.push(
-          `• ${m.fishName ? `${m.fishName} (${m.cookStyle})` : m.title_bn} — ₹${m.base_price}`
+          `• ${m.fishName ? `${m.fishName} (${m.cookStyle})` : m.title_bn} — ₹${m.base_price} × ${groups.safeGuests} জন = ₹${(
+            m.base_price * groups.safeGuests
+          ).toLocaleString('en-IN')}`
         )
       );
       lines.push(`মেইন কোর্স প্রতি প্লেট: ₹${groups.mainCoursePerPlate}`);
@@ -395,12 +490,12 @@ export function FreshSelectionSheet({
     }
 
     if (groups.hasFood) {
-      lines.push(`*প্রতি প্লেট সর্বমোট:* ₹${groups.perPlateTotal}`);
+      lines.push(`*প্রতি প্লেট মোট:* ₹${groups.perPlateTotal}`);
       lines.push(
         `ফ্রি অন্তর্ভুক্ত (₹0): ${defaultInclusions.map((d) => d.name_bn).join(', ')}`
       );
       lines.push(
-        `*মোট খাওয়াদাওয়া (${groups.safeGuests} জন):* ₹${groups.foodTotal.toLocaleString('en-IN')}`
+        `*মোট খাওয়াদাওয়া (₹${groups.perPlateTotal} × ${groups.safeGuests} জন):* ₹${groups.foodTotal.toLocaleString('en-IN')}`
       );
       lines.push('');
     }
@@ -426,13 +521,17 @@ export function FreshSelectionSheet({
 
     if (groups.others.length > 0) {
       lines.push(`*৩. অন্যান্য বিভাগ*`);
-      groups.others.forEach((o) =>
+      groups.others.forEach((o) => {
+        const cakeExtra =
+          o.cakeEggless !== undefined
+            ? ` [${o.cakeEggless ? 'এগলেস' : 'এগ'}${o.cakeMessage ? `, "${o.cakeMessage}"` : ''}]`
+            : '';
         lines.push(
-          `• ${o.title_bn} (${o.qty} × ₹${o.base_price}) = ₹${(
+          `• ${o.title_bn}${cakeExtra} (${o.qty} × ₹${o.base_price}) = ₹${(
             o.base_price * o.qty
           ).toLocaleString('en-IN')}`
-        )
-      );
+        );
+      });
       lines.push(
         `*অন্যান্য বিভাগ মোট:* ₹${groups.otherDeptsTotal.toLocaleString('en-IN')}`
       );
@@ -443,15 +542,14 @@ export function FreshSelectionSheet({
       lines.push(`ছাড়: -₹${groups.cleanDiscount.toLocaleString('en-IN')}`);
     }
     lines.push(
-      `*সর্বমোট আনুমানিক বিল:* ₹${groups.grandTotal.toLocaleString('en-IN')}`
+      `*মোট আনুমানিক বিল:* ₹${groups.grandTotal.toLocaleString('en-IN')}`
     );
+    lines.push(`*এখনকার বুকিং অ্যামাউন্ট (ফ্ল্যাট):* ₹৫০১`);
     lines.push(
-      `৯০% ভিজিট পেমেন্ট: ₹${groups.paymentSplit.dueAtVisit.toLocaleString('en-IN')}`
-    );
-    lines.push(
-      `১০% চূড়ান্ত বাকি (পেন্সিল বাদে): ₹${groups.paymentSplit.dueAtEnd.toLocaleString('en-IN')}`
+      `*বাকি আনুমানিক বিল (বাড়িতে ভিজিটের পর চুক্তি অনুযায়ী):* ₹${groups.paymentSplit.dueAtVisit.toLocaleString('en-IN')}`
     );
     lines.push('');
+    lines.push(FLAT_BOOKING_BANNER);
     lines.push('এক্সিকিউটিভ কোনো নগদ টাকা গ্রহণ করেন না।');
 
     const phone = String(settings.WhatsApp_Number ?? '').replace(/\D/g, '');
@@ -561,15 +659,29 @@ export function FreshSelectionSheet({
           <p className="text-[15px] font-bold text-[#0D254C] pt-1">
             তাজা সিলেকশন ও এস্টিমেট শিট (সকল ৬টি বিভাগ)
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 text-[12.5px] font-semibold text-[#6E5D57] pt-0.5">
-            <span className="px-2.5 py-0.5 rounded-full bg-[#FBF1E4] border border-[#E5C99E] text-[#8B1E2D] font-bold">
+          <div className="flex flex-wrap items-center justify-center gap-2 text-[12px] font-semibold text-[#0D254C] pt-0.5">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#FBF1E4] border border-[#E5C99E] text-[#640E1A] font-bold">
               ID: {previewBookingId}
             </span>
-            <span className="inline-flex items-center gap-1">
+            <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#E5C99E] text-[#0D254C] font-bold">
+              অনুষ্ঠান: {occasion}
+            </span>
+            {selectedArea && (
+              <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#E5C99E] text-[#0D254C] font-bold">
+                এলাকা: {selectedArea}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1 text-[#0D254C]/75">
               <Clock className="w-3.5 h-3.5 text-[#8B1E2D]" />
               {savedAtIST || liveIST} (IST)
             </span>
           </div>
+        </div>
+
+        {/* TOP FLAT ₹501 BOOKING BANNER */}
+        <div className="mx-4 mt-4 rounded-2xl bg-[#FFF5DE] border-2 border-[#C89B3C] px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] font-bold text-[#640E1A] leading-snug">
+          <ShieldCheck className="w-5 h-5 text-[#640E1A] shrink-0 mt-0.5" />
+          <span>{FLAT_BOOKING_BANNER}</span>
         </div>
 
         {/* Saved Drive PDF Confirmation Banner */}
@@ -630,21 +742,34 @@ export function FreshSelectionSheet({
             />
           </div>
 
-          <div className="sm:col-span-2">
-            <label className="block text-[12px] font-bold text-[#6E5D57] mb-1">
+          <div>
+            <label className="block text-[12px] font-bold text-[#0D254C] mb-1">
               ঠিকানা / এলাকা (কলকাতা)
             </label>
             <input
               type="text"
               value={customerAddress}
               onChange={(e) => setCustomerAddress(e.target.value)}
-              placeholder="বাড়ির ঠিকানা ও ল্যান্ডমার্ক"
-              className="w-full min-h-[42px] px-3 rounded-xl bg-[#FFF9F2] border border-[#DFCBB3] font-semibold"
+              placeholder="বাড়ির পূর্ণ ঠিকানা"
+              className="w-full min-h-[42px] px-3 rounded-xl bg-[#FFF9F2] border border-[#DFCBB3] font-semibold text-[#0D254C]"
             />
           </div>
 
           <div>
-            <label className="block text-[12px] font-bold text-[#6E5D57] mb-1">
+            <label className="block text-[12px] font-bold text-[#0D254C] mb-1">
+              নিকটবর্তী পরিচিত স্থান (Nearest Location / ল্যান্ডমার্ক)
+            </label>
+            <input
+              type="text"
+              value={nearestLocation}
+              onChange={(e) => setNearestLocation(e.target.value)}
+              placeholder="যেমন: মেট্রো গেট / মন্দির / প্রধান স্কুল"
+              className="w-full min-h-[42px] px-3 rounded-xl bg-[#FFF9F2] border border-[#DFCBB3] font-semibold text-[#0D254C]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[12px] font-bold text-[#0D254C] mb-1">
               অনুষ্ঠানের তারিখ (অর্ডার কপিতে {toLocalDigits(settings.Min_Advance_Days, lang)} দিন লক)
             </label>
             <input
@@ -652,12 +777,12 @@ export function FreshSelectionSheet({
               min={minEventDate}
               value={eventDate}
               onChange={(e) => setEventDate(e.target.value)}
-              className="w-full min-h-[42px] px-3 rounded-xl bg-[#FFF9F2] border border-[#DFCBB3] font-semibold"
+              className="w-full min-h-[42px] px-3 rounded-xl bg-[#FFF9F2] border border-[#DFCBB3] font-semibold text-[#0D254C]"
             />
           </div>
 
           <div>
-            <label className="block text-[12px] font-bold text-[#6E5D57] mb-1">
+            <label className="block text-[12px] font-bold text-[#0D254C] mb-1">
               এক্সিকিউটিভের নাম
             </label>
             <input
@@ -665,37 +790,62 @@ export function FreshSelectionSheet({
               value={executiveName}
               onChange={(e) => setExecutiveName(e.target.value)}
               placeholder="হোম ভিজিট এক্সিকিউটিভ (ঐচ্ছিক)"
-              className="w-full min-h-[42px] px-3 rounded-xl bg-[#FFF9F2] border border-[#DFCBB3] font-semibold"
+              className="w-full min-h-[42px] px-3 rounded-xl bg-[#FFF9F2] border border-[#DFCBB3] font-semibold text-[#0D254C]"
             />
           </div>
 
           <div>
-            <label className="block text-[12px] font-bold text-[#6E5D57] mb-1">
-              অতিথি সংখ্যা (খাওয়াদাওয়ার জন্য সর্বনিম্ন ১৫০)
+            <label className="block text-[12px] font-bold text-[#0D254C] mb-1">
+              অতিথি সংখ্যা {canOverrideGuests ? '(স্টাফ ওভাররাইড চালু)' : '(সর্বনিম্ন ১৫০ জন)'}
             </label>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setGuestCount((g) => Math.max(150, g - 25))}
-                className="no-print w-10 h-[42px] rounded-xl bg-[#FBF1E4] border border-[#C89B3C] text-[#8B1E2D] flex items-center justify-center font-bold"
+                disabled={!canOverrideGuests && groups.safeGuests <= 150}
+                onClick={() => updateGuestCount(groups.safeGuests - (canOverrideGuests ? 10 : 25))}
+                className="no-print w-10 h-[42px] rounded-xl bg-[#FBF1E4] border border-[#C89B3C] text-[#8B1E2D] flex items-center justify-center font-bold disabled:opacity-40"
               >
                 <Minus className="w-4 h-4" />
               </button>
               <input
                 type="number"
-                min={150}
-                value={guestCount}
-                onChange={(e) => setGuestCount(Math.max(150, Number(e.target.value) || 150))}
-                className="flex-1 min-h-[42px] px-3 rounded-xl bg-[#FFF9F2] border border-[#C89B3C] text-center font-bold text-[#8B1E2D]"
+                min={canOverrideGuests ? 1 : 150}
+                value={groups.safeGuests}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (!Number.isFinite(v)) return;
+                  if (canOverrideGuests) updateGuestCount(Math.max(1, v));
+                  else if (v >= 150) updateGuestCount(v);
+                }}
+                onBlur={(e) => updateGuestCount(Number(e.target.value))}
+                className="flex-1 min-h-[42px] px-3 rounded-xl bg-[#FFF9F2] border border-[#C89B3C] text-center font-bold text-[#640E1A]"
               />
               <button
                 type="button"
-                onClick={() => setGuestCount((g) => g + 25)}
+                onClick={() => updateGuestCount(groups.safeGuests + 25)}
                 className="no-print w-10 h-[42px] rounded-xl bg-[#FBF1E4] border border-[#C89B3C] text-[#8B1E2D] flex items-center justify-center font-bold"
               >
                 <Plus className="w-4 h-4" />
               </button>
             </div>
+            {canOverrideGuests ? (
+              <div className="mt-1.5 space-y-1">
+                <p className="text-[11px] font-bold text-[#176E3B]">
+                  স্টাফ ওভাররাইড চালু (এক্সিকিউটিভ/অ্যাডমিন)
+                </p>
+                <input
+                  type="text"
+                  value={overrideReason}
+                  onChange={(e) => setOverrideReason(e.target.value)}
+                  placeholder="ওভাররাইডের কারণ (ঐচ্ছিক)"
+                  className="w-full h-[34px] px-2.5 rounded-lg border border-[#1F8E4D]/40 bg-[#EEF8F2]/50 text-[12px] text-[#0D254C]"
+                />
+              </div>
+            ) : (
+              <p className="text-[11px] font-semibold text-[#0D254C]/70 mt-1">
+                ন্যূনতম ১৫০ জন — এর কম করতে এক্সিকিউটিভ বা অ্যাডমিন লগইন প্রয়োজন
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-2">
@@ -758,16 +908,18 @@ export function FreshSelectionSheet({
                   </div>
                   <div className="divide-y divide-dotted divide-[#DFCBB3]">
                     {groups.starters.map((item) => (
-                      <div key={item.code} className="py-2 flex items-center justify-between gap-2 text-[14px]">
+                      <div key={item.code} className="py-2 flex items-center justify-between gap-2 text-[13.5px]">
                         <div className="min-w-0">
                           <p className="font-semibold text-[#0D254C] truncate">
                             {pickText(lang, item.title_bn, item.title_hi, item.title_en)}
                           </p>
-                          <p className="text-[11.5px] text-[#6E5D57]">{item.code}</p>
+                          <p className="text-[11.5px] text-[#0D254C]/70">
+                            {formatINR(item.base_price, lang)} × {toLocalDigits(groups.safeGuests, lang)} জন
+                          </p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-bold text-[#8B1E2D]">
-                            {formatINR(item.base_price, lang)}
+                          <span className="font-bold text-[#640E1A]">
+                            = {formatINR(item.base_price * groups.safeGuests, lang)}
                           </span>
                           <button
                             type="button"
@@ -788,16 +940,16 @@ export function FreshSelectionSheet({
               {groups.mainCourse.length > 0 && (
                 <section className="space-y-2">
                   <div className="flex items-center justify-between border-b border-[#C89B3C] pb-1">
-                    <h3 className="text-[16px] font-bold text-[#8B1E2D]">
+                    <h3 className="text-[16px] font-bold text-[#640E1A]">
                       ২. মেইন কোর্স
                     </h3>
-                    <span className="text-[14px] font-bold text-[#8B1E2D]">
+                    <span className="text-[13.5px] font-bold text-[#640E1A]">
                       {formatINR(groups.mainCoursePerPlate, lang)} / প্লেট
                     </span>
                   </div>
                   <div className="divide-y divide-dotted divide-[#DFCBB3]">
                     {groups.mainCourse.map((item) => (
-                      <div key={item.code} className="py-2 flex items-center justify-between gap-2 text-[14px]">
+                      <div key={item.code} className="py-2 flex items-center justify-between gap-2 text-[13.5px]">
                         <div className="min-w-0">
                           <p className="font-semibold text-[#0D254C] flex flex-wrap items-center gap-1.5">
                             <span>
@@ -806,19 +958,19 @@ export function FreshSelectionSheet({
                                 : pickText(lang, item.title_bn, item.title_hi, item.title_en)}
                             </span>
                             {(item.isReadyMadePlate || /^(PV|NV)-0\d$/i.test(item.code)) && (
-                              <span className="px-2 py-0.5 rounded-full bg-[#FFF5DE] border border-[#C89B3C] text-[#8B1E2D] text-[10.5px] font-bold">
+                              <span className="px-2 py-0.5 rounded-full bg-[#FFF5DE] border border-[#C89B3C] text-[#640E1A] text-[10.5px] font-bold">
                                 প্যাকেজ প্লেট
                               </span>
                             )}
                           </p>
-                          <p className="text-[11.5px] text-[#6E5D57]">
-                            {item.section || item.code}
+                          <p className="text-[11.5px] text-[#0D254C]/70">
+                            {formatINR(item.base_price, lang)} × {toLocalDigits(groups.safeGuests, lang)} জন
                             {item.customMenu ? ` • ${item.customMenu.dishesSnapshot.length} পদ` : ''}
                           </p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-bold text-[#8B1E2D]">
-                            {formatINR(item.base_price, lang)}
+                          <span className="font-bold text-[#640E1A]">
+                            = {formatINR(item.base_price * groups.safeGuests, lang)}
                           </span>
                           <button
                             type="button"
@@ -838,19 +990,19 @@ export function FreshSelectionSheet({
               {/* Food Summary + 7 Auto-Included Free Badge */}
               {groups.hasFood && (
                 <div className="rounded-2xl bg-[#FFF5E8] border border-[#C89B3C] p-3.5 space-y-2">
-                  <div className="flex items-center justify-between text-[15px] font-bold text-[#0D254C]">
-                    <span>প্রতি প্লেট সর্বমোট</span>
-                    <span className="text-[#8B1E2D]">{formatINR(groups.perPlateTotal, lang)}</span>
+                  <div className="flex items-center justify-between text-[14.5px] font-bold text-[#0D254C]">
+                    <span>প্রতি প্লেট মোট</span>
+                    <span className="text-[#640E1A]">{formatINR(groups.perPlateTotal, lang)}</span>
                   </div>
                   <div className="rounded-xl bg-[#EEF8F2] border border-[#1F8E4D]/30 px-3 py-1.5 text-[12px] text-[#176E3B]">
                     <strong>৭টি ফ্রি অন্তর্ভুক্ত (₹0):</strong>{' '}
                     {defaultInclusions.map((inc) => inc.name_bn).join(' • ')}
                   </div>
-                  <div className="flex items-center justify-between text-[16px] font-bold text-[#8B1E2D] pt-1 border-t border-dotted border-[#C89B3C]">
+                  <div className="flex items-center justify-between text-[15.5px] font-bold text-[#640E1A] pt-1 border-t border-dotted border-[#C89B3C]">
                     <span>
-                      মোট খাওয়াদাওয়া ({toLocalDigits(groups.safeGuests, lang)} জন)
+                      মোট খাওয়াদাওয়া ({formatINR(groups.perPlateTotal, lang)} × {toLocalDigits(groups.safeGuests, lang)} জন)
                     </span>
-                    <span>{formatINR(groups.foodTotal, lang)}</span>
+                    <span>= {formatINR(groups.foodTotal, lang)}</span>
                   </div>
                 </div>
               )}
@@ -903,9 +1055,12 @@ export function FreshSelectionSheet({
                                   <div className="no-print inline-flex items-center rounded-lg border border-[#1F8E4D] bg-white overflow-hidden">
                                     <button
                                       type="button"
-                                      disabled={safeQty <= 25}
+                                      disabled={canOverrideGuests ? safeQty <= 1 : safeQty <= 25}
                                       onClick={() =>
-                                        onUpdateQty(item.code, Math.max(25, safeQty - 1))
+                                        onUpdateQty(
+                                          item.code,
+                                          canOverrideGuests ? Math.max(1, safeQty - 1) : Math.max(25, safeQty - 1)
+                                        )
                                       }
                                       className="w-7 h-7 flex items-center justify-center bg-[#EEF8F2] text-[#176E3B] disabled:opacity-40"
                                       aria-label="Decrease guests"
@@ -914,8 +1069,8 @@ export function FreshSelectionSheet({
                                     </button>
                                     <input
                                       type="number"
-                                      min={25}
-                                      max={50}
+                                      min={canOverrideGuests ? 1 : 25}
+                                      max={canOverrideGuests ? undefined : 50}
                                       value={safeQty}
                                       onChange={(e) => {
                                         const parsed = Number(e.target.value);
@@ -927,9 +1082,12 @@ export function FreshSelectionSheet({
                                     />
                                     <button
                                       type="button"
-                                      disabled={safeQty >= 50}
+                                      disabled={!canOverrideGuests && safeQty >= 50}
                                       onClick={() =>
-                                        onUpdateQty(item.code, Math.min(50, safeQty + 1))
+                                        onUpdateQty(
+                                          item.code,
+                                          canOverrideGuests ? safeQty + 1 : Math.min(50, safeQty + 1)
+                                        )
                                       }
                                       className="w-7 h-7 flex items-center justify-center bg-[#1F8E4D] text-white disabled:opacity-40"
                                       aria-label="Increase guests"
@@ -984,10 +1142,20 @@ export function FreshSelectionSheet({
                             <p className="font-semibold text-[#0D254C]">
                               {pickText(lang, item.title_bn, item.title_hi, item.title_en)}
                             </p>
-                            <p className="text-[11.5px] text-[#6E5D57]">
+                            <p className="text-[11.5px] text-[#0D254C]/70">
                               {DEPT_LABELS_BN[deptId] || deptId} • {formatINR(item.base_price, lang)}{' '}
                               {formatUnitLabel(item.price_unit, lang)}
+                              {item.cakeEggless !== undefined && (
+                                <span className="ml-1.5 px-1.5 py-0.5 rounded bg-[#FBF1E4] text-[#640E1A] font-bold">
+                                  {item.cakeEggless ? 'এগলেস' : 'এগ'}
+                                </span>
+                              )}
                             </p>
+                            {item.cakeMessage && (
+                              <p className="text-[11.5px] font-semibold text-[#640E1A] mt-0.5">
+                                কেকের বার্তা: “{item.cakeMessage}”
+                              </p>
+                            )}
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
@@ -1033,43 +1201,66 @@ export function FreshSelectionSheet({
                 </section>
               )}
 
-              {/* Grand Total & 90% + 10% Split */}
-              <div className="rounded-2xl bg-[#8B1E2D] text-[#FFF9F2] p-4 space-y-2">
+              {/* Grand Total & FLAT ₹501 HARD-LOCKED BOOKING SUMMARY */}
+              <div className="rounded-2xl bg-[#640E1A] text-[#FFF9F2] p-4 space-y-2.5 border border-[#D4AF37]">
                 {groups.cleanDiscount > 0 && (
-                  <div className="flex items-center justify-between text-[13.5px] text-[#F5D996]">
+                  <div className="flex items-center justify-between text-[13px] text-[#F5D996]">
                     <span>উপমোট: {formatINR(groups.subtotal, lang)}</span>
                     <span>ছাড়: -{formatINR(groups.cleanDiscount, lang)}</span>
                   </div>
                 )}
-                <div className="flex items-center justify-between text-[20px] font-bold">
-                  <span>সর্বমোট আনুমানিক বিল</span>
+                <div className="flex items-center justify-between text-[18px] sm:text-[20px] font-bold">
+                  <span>মোট আনুমানিক বিল</span>
                   <span className="text-[#F5D996]">{formatINR(groups.grandTotal, lang)}</span>
                 </div>
-                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/20 text-[12px]">
-                  <div>
-                    <p className="text-[#F5D996]">পেন্সিল অগ্রিম</p>
-                    <p className="font-bold text-[14px]">
-                      {formatINR(groups.paymentSplit.pencilFee, lang)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[#F5D996]">ভিজিটে ৯০%</p>
-                    <p className="font-bold text-[14px]">
-                      {formatINR(groups.paymentSplit.dueAtVisit, lang)}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[#F5D996]">শেষে বাকি</p>
-                    <p className="font-bold text-[14px]">
-                      {formatINR(groups.paymentSplit.dueAtEnd, lang)}
-                    </p>
-                  </div>
+                <div className="rounded-xl bg-white/10 border border-[#D4AF37]/60 px-3 py-2 flex items-center justify-between gap-2">
+                  <span className="text-[13px] sm:text-[14px] font-bold text-[#F7E7B4]">
+                    এখনকার বুকিং অ্যামাউন্ট (ফ্ল্যাট)
+                  </span>
+                  <span className="text-[18px] font-extrabold text-white shrink-0">
+                    ₹৫০১
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[13px] sm:text-[14px] pt-1 border-t border-white/20">
+                  <span className="text-[#FFF9F2]/90">
+                    বাকি আনুমানিক বিল (বাড়িতে ভিজিটের পর চুক্তি অনুযায়ী)
+                  </span>
+                  <strong className="text-[#F5D996] shrink-0">
+                    {formatINR(groups.paymentSplit.dueAtVisit, lang)}
+                  </strong>
                 </div>
               </div>
 
+              {/* BOTTOM FLAT ₹501 BANNER */}
+              <div className="rounded-xl bg-[#FFF5DE] border border-[#C89B3C] px-3 py-2.5 flex items-start gap-2 text-[12.5px] font-bold text-[#0D254C]">
+                <ShieldAlert className="w-4 h-4 text-[#640E1A] shrink-0 mt-0.5" />
+                <span>{FLAT_BOOKING_BANNER}</span>
+              </div>
+
+              {/* CANCELLATION, REFUND & RESCHEDULE POLICY (screen + Print/PDF) */}
+              <section className="rounded-2xl bg-[#FFFDF9] border-2 border-[#C89B3C] p-4 space-y-2.5 break-inside-avoid">
+                <h3 className="text-[15.5px] font-bold text-[#640E1A] border-b border-[#E5C99E] pb-1.5">
+                  ক্যান্সেলেশন, রিফান্ড ও তারিখ পরিবর্তন নীতি
+                </h3>
+                <ol className="list-decimal pl-5 space-y-2 text-[13px] text-[#0D254C] leading-relaxed">
+                  <li>
+                    <strong>গ্রাহক বুকিংয়ের পর বাতিল করলে:</strong> ₹৫০১ বুকিং অ্যামাউন্ট ফেরতযোগ্য নয়।
+                  </li>
+                  <li>
+                    <strong>শুভক্ষণ কাজটি করতে না পারলে / নিজেদের বিশেষ কারণে বাতিল হলে:</strong> গ্রাহকের জমা করা <strong>পুরো টাকা (₹৫০১ বুকিং অ্যামাউন্টসহ)</strong> ফেরত দেওয়া হবে।
+                  </li>
+                  <li>
+                    <strong>ভেন্ডরদের অ্যাডভান্স দেওয়ার পর প্রাকৃতিক দুর্যোগ বা গ্রাহকের বিশেষ কারণে অনুষ্ঠান বাতিল হলে:</strong> ₹৫০১ বুকিং অ্যামাউন্ট বাদে বাকি টাকা ফেরতযোগ্য; তবে ভেন্ডরদের দেওয়া অফেরতযোগ্য অ্যাডভান্স <strong>রসিদসাপেক্ষে</strong> বাদ যাবে অথবা গ্রাহক চাইলে <strong>তারিখ পরিবর্তনের (Reschedule)</strong> সুবিধা নিতে পারবেন।
+                  </li>
+                  <li>
+                    <strong>গুরুত্বপূর্ণ নোট:</strong> চূড়ান্ত আইনি শর্তাবলি ও চুক্তি এক্সিকিউটিভের হোম ভিজিটের সময় নথিভুক্ত করা হবে।
+                  </li>
+                </ol>
+              </section>
+
               {/* Zero Cash Notice */}
-              <div className="rounded-xl bg-[#FFF5DE] border border-[#C89B3C] px-3 py-2 flex items-center gap-2 text-[12.5px] font-semibold text-[#0D254C]">
-                <ShieldAlert className="w-4 h-4 text-[#8B1E2D] shrink-0" />
+              <div className="rounded-xl bg-[#FBF1E4] border border-[#E5C99E] px-3 py-2 flex items-center gap-2 text-[12px] font-semibold text-[#0D254C]">
+                <ShieldAlert className="w-4 h-4 text-[#640E1A] shrink-0" />
                 <span>এক্সিকিউটিভ কোনো নগদ টাকা গ্রহণ করেন না • সকল পেমেন্ট অ্যাপের মাধ্যমে ডিজিটাল</span>
               </div>
             </>

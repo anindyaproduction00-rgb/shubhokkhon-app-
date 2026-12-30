@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shubhokkhon-shell-v14';
+const CACHE_NAME = 'shubhokkhon-shell-v21';
 const SHELL_ASSETS = [
   '/',
   '/index.html',

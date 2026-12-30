@@ -32,12 +32,15 @@ import type {
   DynamicCatalogState,
   Language,
   MenuCourseKey,
+  OccasionKey,
   RateCardDepartment,
   RateCardHeading,
   RateCardItem,
   ShortlistItem,
+  StaffSession,
 } from '../types';
 import { formatINR, toLocalDigits } from '../utils/dateIST';
+import { isStaffGuestOverrideRole } from '../utils/payments';
 import {
   DepartmentIcon,
   DietaryDot,
@@ -49,6 +52,7 @@ import {
   DAY_MEAL_HEADING_IDS,
   DEFAULT_FISH_MATRIX,
   DEFAULT_INCLUSIONS,
+  isCakeItem,
   isDayMealCode,
   isDayMealItem,
 } from '../data/demoCatalog';
@@ -61,7 +65,17 @@ interface MenuCardViewProps {
   catalogSource?: 'google_sheet' | 'local';
   initialDeptId?: string;
   shortlist: ShortlistItem[];
+  staffSession?: StaffSession | null;
+  occasion?: OccasionKey;
+  guestCount?: number;
+  onGuestCountChange?: (next: number) => void;
+  overrideReason?: string;
+  onOverrideReasonChange?: (reason: string) => void;
   onUpdateShortlistItem: (item: RateCardItem, dept: RateCardDepartment, qty: number) => void;
+  onUpdateCakeOption?: (
+    item: RateCardItem,
+    options: { cakeEggless?: boolean; cakeMessage?: string }
+  ) => void;
   onToggleFoodShortlistItem?: (item: RateCardItem, headingTitle: string) => void;
   onAddFishMatrixItem?: (entry: {
     code: string;
@@ -82,10 +96,16 @@ export function MenuCardView({
   lang,
   settings,
   catalog,
-  catalogSource = 'local',
   initialDeptId,
   shortlist,
+  staffSession,
+  occasion,
+  guestCount: controlledGuestCount,
+  onGuestCountChange,
+  overrideReason = '',
+  onOverrideReasonChange,
   onUpdateShortlistItem,
+  onUpdateCakeOption,
   onToggleFoodShortlistItem,
   onAddFishMatrixItem,
   onRemoveShortlistCode,
@@ -94,29 +114,46 @@ export function MenuCardView({
   onGoToShortlist,
   compact = false,
 }: MenuCardViewProps) {
-  const activeDepts = useMemo(
-    () =>
-      [...catalog.departments]
-        .filter((d) => d.is_active)
-        .sort((a, b) => a.sort_order - b.sort_order),
-    [catalog.departments]
-  );
+  const canOverrideGuests = isStaffGuestOverrideRole(staffSession?.role);
+  const isShraddha = occasion === 'শ্রাদ্ধ';
+
+  const activeDepts = useMemo(() => {
+    const sorted = [...catalog.departments]
+      .filter((d) => d.is_active && d.id !== 'others')
+      .sort((a, b) => a.sort_order - b.sort_order);
+    return sorted;
+  }, [catalog.departments]);
 
   const [selectedDeptId, setSelectedDeptId] = useState<string>(
-    initialDeptId && activeDepts.some((d) => d.id === initialDeptId)
+    initialDeptId && initialDeptId === 'others'
+      ? 'cake_balloon'
+      : initialDeptId && activeDepts.some((d) => d.id === initialDeptId)
       ? initialDeptId
       : activeDepts[0]?.id || 'food'
   );
 
-  // Catering Veg / Non-Veg state
+  // Sub-tab inside কেক ও বেলুন: 'cake_balloon' (BL + CK) or 'others' (OT-* cars/cards/staff/packages)
+  const [cakeSubTab, setCakeSubTab] = useState<'cake_balloon' | 'others'>(
+    initialDeptId === 'others' ? 'others' : 'cake_balloon'
+  );
+
+  // Catering Veg / Non-Veg state (defaults to pure veg when Shraddha occasion is selected)
   const existingFoodMenu = shortlist.find((s) => s.code === 'FD-MENU')?.customMenu;
   const [dietaryMode, setDietaryMode] = useState<DietaryMode>(
-    existingFoodMenu?.dietaryMode || 'nonveg'
+    isShraddha ? 'veg' : existingFoodMenu?.dietaryMode || 'nonveg'
   );
   const [nonVegSubFilter, setNonVegSubFilter] = useState<'all' | 'nonveg_only'>('all');
-  const [guestCount, setGuestCount] = useState<number>(
-    Math.max(150, existingFoodMenu?.guestCount || 150)
+  const [localGuestCount, setLocalGuestCount] = useState<number>(
+    Math.max(canOverrideGuests ? 1 : 150, existingFoodMenu?.guestCount || 150)
   );
+  const guestCount = controlledGuestCount ?? localGuestCount;
+  const updateGuestCount = (next: number) => {
+    const clamped = canOverrideGuests
+      ? Math.max(1, Math.round(Number.isFinite(next) ? next : 1))
+      : Math.max(150, Math.round(Number.isFinite(next) ? next : 150));
+    if (onGuestCountChange) onGuestCountChange(clamped);
+    else setLocalGuestCount(clamped);
+  };
   const [selectedDishIds, setSelectedDishIds] = useState<Set<string>>(
     () => new Set(existingFoodMenu?.selectedDishIds || [])
   );
@@ -180,8 +217,10 @@ export function MenuCardView({
     [allReadyMadePlates, dietaryMode, nonVegSubFilter]
   );
 
-  const clampDayMealQty = (val: number) =>
-    Math.min(50, Math.max(25, Math.round(Number.isFinite(val) ? val : 25)));
+  const clampDayMealQty = (val: number) => {
+    const safe = Math.round(Number.isFinite(val) ? val : 25);
+    return canOverrideGuests ? Math.max(1, safe) : Math.min(50, Math.max(25, safe));
+  };
 
   const dayMealSections = useMemo(() => {
     const groups: {
@@ -287,11 +326,15 @@ export function MenuCardView({
     return map;
   }, [shortlist]);
 
-  // Visible headings for active department (exclude ready-made plates & 3 day-meal headings so nothing is duplicated)
+  const isCakeDept = currentDept?.id === 'cake_balloon';
+
+  // Visible headings for active department (handles Shraddha priority & cake_balloon sub-tabs)
   const deptHeadings = useMemo(() => {
     if (!currentDept) return [];
-    return [...catalog.headings]
-      .filter((h) => h.department_id === currentDept.id && h.is_active)
+    const targetDeptId =
+      isCakeDept && cakeSubTab === 'others' ? 'others' : currentDept.id;
+    const list = [...catalog.headings]
+      .filter((h) => h.department_id === targetDeptId && h.is_active)
       .sort((a, b) => a.sort_order - b.sort_order)
       .filter((h) => {
         if (!isFoodDept) return true;
@@ -311,7 +354,24 @@ export function MenuCardView({
         if (dietaryMode === 'veg' && h.veg_rule === 'nonveg_only') return false;
         return true;
       });
-  }, [catalog.headings, currentDept, isFoodDept, dietaryMode]);
+
+    // When Shraddha occasion is active, float Shraddha Veg & Shraddha White Decor to the very top!
+    if (isShraddha && isFoodDept) {
+      return list.sort((a, b) => {
+        if (a.id === 'food-shraddha_veg') return -1;
+        if (b.id === 'food-shraddha_veg') return 1;
+        return a.sort_order - b.sort_order;
+      });
+    }
+    if (isShraddha && currentDept.id === 'decor') {
+      return list.sort((a, b) => {
+        if (a.id === 'decor-shraddha_white') return -1;
+        if (b.id === 'decor-shraddha_white') return 1;
+        return a.sort_order - b.sort_order;
+      });
+    }
+    return list;
+  }, [catalog.headings, currentDept, isFoodDept, isCakeDept, cakeSubTab, dietaryMode, isShraddha]);
 
   // Helper to get visible items inside a heading (never filter out NA / undefined veg_type items on non-food departments)
   const getHeadingItems = (heading: RateCardHeading): RateCardItem[] => {
@@ -350,7 +410,9 @@ export function MenuCardView({
         : 0;
     const perPlateTotal =
       eligibleSelected.reduce((sum, i) => sum + i.price, 0) + fishPerPlate;
-    const safeGuests = Math.max(150, Math.round(guestCount || 150));
+    const safeGuests = canOverrideGuests
+      ? Math.max(1, Math.round(guestCount || 1))
+      : Math.max(150, Math.round(guestCount || 150));
     const totalCount =
       eligibleSelected.length + (dietaryMode === 'nonveg' ? selectedFishShortlistItems.length : 0);
     return {
@@ -360,7 +422,7 @@ export function MenuCardView({
       safeGuests,
       grandTotal: perPlateTotal * safeGuests,
     };
-  }, [catalog.items, selectedDishIds, shortlistQtyMap, selectedFishShortlistItems, dietaryMode, guestCount]);
+  }, [catalog.items, selectedDishIds, shortlistQtyMap, selectedFishShortlistItems, dietaryMode, guestCount, canOverrideGuests]);
 
   const toggleFoodDish = (item: RateCardItem, headingOrTitle: RateCardHeading | string) => {
     if (item.is_auto_included) return;
@@ -573,16 +635,54 @@ export function MenuCardView({
         </div>
       )}
 
+      {/* Shraddha Occasion Priority Banner */}
+      {isShraddha && (isFoodDept || currentDept?.id === 'decor') && (
+        <div className="rounded-2xl bg-white border-2 border-[#C89B3C] px-4 py-3 flex items-start gap-2.5 wedding-shadow">
+          <Sparkles className="w-5 h-5 text-[#C89B3C] shrink-0 mt-0.5" />
+          <p className="text-[13.5px] font-bold text-[#0D254C] leading-snug">
+            শ্রাদ্ধানুষ্ঠানের জন্য সাদা প্যান্ডেল/ডেকোরেশন ও সম্পূর্ণ নিরামিষ মেনু সাজানো হয়েছে
+          </p>
+        </div>
+      )}
+
+      {/* Cake & Balloon Sub-Tabs (কেক ও বেলুন | গাড়ি, কার্ড ও অন্যান্য) */}
+      {isCakeDept && (
+        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-white border border-[#E5C99E] p-1.5 wedding-shadow">
+          <button
+            type="button"
+            onClick={() => setCakeSubTab('cake_balloon')}
+            className={`min-h-[42px] px-2.5 rounded-xl text-[13px] font-bold transition-all ${
+              cakeSubTab === 'cake_balloon'
+                ? 'bg-[#640E1A] text-white shadow-sm'
+                : 'text-[#0D254C] hover:bg-[#FBF1E4]'
+            }`}
+          >
+            কেক ও বেলুন
+          </button>
+          <button
+            type="button"
+            onClick={() => setCakeSubTab('others')}
+            className={`min-h-[42px] px-2.5 rounded-xl text-[13px] font-bold transition-all ${
+              cakeSubTab === 'others'
+                ? 'bg-[#640E1A] text-white shadow-sm'
+                : 'text-[#0D254C] hover:bg-[#FBF1E4]'
+            }`}
+          >
+            গাড়ি, কার্ড ও অন্যান্য
+          </button>
+        </div>
+      )}
+
       {/* Decor No-Hall-Rental Explicit Notice */}
       {currentDept?.id === 'decor' && (
         <div className="rounded-2xl bg-[#FFF5DE] border-2 border-[#C89B3C] px-4 py-3 flex items-start gap-2.5 wedding-shadow">
           <Info className="w-5 h-5 text-[#8B1E2D] shrink-0 mt-0.5" />
           <p className="text-[14px] font-bold text-[#640E1A] leading-snug">
             {lang === 'bn'
-              ? 'আমরা কোনো হল বা বিয়েবাড়ি ভাড়া দিই না; আপনার নির্ধারিত জায়গায় সব সাজ ও ব্যবস্থাপনা করে দিই।'
+              ? 'আমরা কোনো হল বা বিয়েবাড়ি ভাড়া দিই না; আপনার নির্ধারিত প্যান্ডেল বা স্থানে সব সাজ ও ব্যবস্থাপনা করে দিই।'
               : lang === 'hi'
-              ? 'हम कोई हॉल या विवाह भवन किराए पर नहीं देते; आपकी निर्धारित जगह पर सारी सजावट और व्यवस्था करते हैं।'
-              : 'We do not rent wedding halls or banquet venues; we handle complete decor and setup management at your chosen place.'}
+              ? 'हम कोई हॉल या विवाह भवन किराए पर नहीं देते; आपके निर्धारित पंडाल या स्थान पर सारी सजावट और व्यवस्था करते हैं।'
+              : 'We do not rent wedding halls or banquet venues; we handle complete decor and pandel setup management at your chosen place.'}
           </p>
         </div>
       )}
@@ -860,7 +960,7 @@ export function MenuCardView({
                                     <button
                                       type="button"
                                       onClick={() => handleStepQty(safeQty - 1)}
-                                      disabled={safeQty <= 25}
+                                      disabled={canOverrideGuests ? safeQty <= 1 : safeQty <= 25}
                                       className="w-8 h-8 flex items-center justify-center bg-[#EEF8F2] text-[#176E3B] disabled:opacity-40 font-bold"
                                       aria-label="Decrease guests"
                                     >
@@ -868,8 +968,8 @@ export function MenuCardView({
                                     </button>
                                     <input
                                       type="number"
-                                      min={25}
-                                      max={50}
+                                      min={canOverrideGuests ? 1 : 25}
+                                      max={canOverrideGuests ? undefined : 50}
                                       value={safeQty}
                                       onChange={(e) => {
                                         const parsed = Number(e.target.value);
@@ -882,7 +982,7 @@ export function MenuCardView({
                                     <button
                                       type="button"
                                       onClick={() => handleStepQty(safeQty + 1)}
-                                      disabled={safeQty >= 50}
+                                      disabled={!canOverrideGuests && safeQty >= 50}
                                       className="w-8 h-8 flex items-center justify-center bg-[#1F8E4D] text-white disabled:opacity-40 font-bold"
                                       aria-label="Increase guests"
                                     >
@@ -941,7 +1041,7 @@ export function MenuCardView({
               const rawMenuText = plate.desc_bn || plate.badge_bn || '';
               const segments = parsePlateSegments(rawMenuText);
               const headingTitle = 'প্যাকেজ প্লেট';
-              const plateTotal = plate.price * Math.max(150, guestCount);
+              const plateTotal = plate.price * foodStats.safeGuests;
 
               return (
                 <div
@@ -1008,7 +1108,7 @@ export function MenuCardView({
 
                   <div className="pt-2 border-t border-dotted border-[#DFCBB3] flex items-center justify-between gap-2">
                     <span className="text-[12px] font-semibold text-[#0D254C]/70">
-                      {toLocalDigits(Math.max(150, guestCount), lang)}{' '}
+                      {toLocalDigits(foodStats.safeGuests, lang)}{' '}
                       {lang === 'bn' ? 'জন =' : 'guests ='}{' '}
                       <strong className="text-[#8B1E2D]">{formatINR(plateTotal, lang)}</strong>
                     </span>
@@ -1057,40 +1157,88 @@ export function MenuCardView({
             </h3>
           </div>
 
-          {/* Guest Count Stepper — rule strictly "(ন্যূনতম ১৫০ জন)" */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span className="text-[15px] font-bold text-[#0D254C]">
-                {lang === 'bn' ? 'মোট অতিথি সংখ্যা:' : lang === 'hi' ? 'कुल मेहमान:' : 'Guest Count:'}{' '}
-                <span className="text-[13px] font-bold text-[#640E1A]">
-                  {lang === 'bn' ? '(ন্যূনতম ১৫০ জন)' : lang === 'hi' ? '(न्यूनतम 150 मेहमान)' : '(min 150 guests)'}
+          {/* Guest Count Stepper — strict role-based limits */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="text-[15px] font-bold text-[#0D254C]">
+                  {lang === 'bn' ? 'মোট অতিথি সংখ্যা:' : lang === 'hi' ? 'कुल मेहमान:' : 'Guest Count:'}{' '}
+                  <span className="text-[13px] font-bold text-[#640E1A]">
+                    {canOverrideGuests
+                      ? '(ওভাররাইড চালু)'
+                      : lang === 'bn'
+                      ? '(ন্যূনতম ১৫০ জন)'
+                      : lang === 'hi'
+                      ? '(न्यूनतम 150 मेहमान)'
+                      : '(min 150 guests)'}
+                  </span>
                 </span>
-              </span>
+                {canOverrideGuests ? (
+                  <p className="text-[11.5px] font-bold text-[#176E3B] mt-0.5">
+                    স্টাফ ওভাররাইড চালু (এক্সিকিউটিভ/অ্যাডমিন)
+                  </p>
+                ) : (
+                  <p className="text-[11px] font-semibold text-[#0D254C]/70 mt-0.5">
+                    ন্যূনতম ১৫০ জন — এর কম করতে এক্সিকিউটিভ বা অ্যাডমিন লগইন প্রয়োজন
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={!canOverrideGuests && foodStats.safeGuests <= 150}
+                  onClick={() => updateGuestCount(foodStats.safeGuests - (canOverrideGuests ? 10 : 25))}
+                  className="w-9 h-9 rounded-lg bg-[#FBF1E4] border border-[#C89B3C] text-[#8B1E2D] flex items-center justify-center font-bold disabled:opacity-40"
+                  aria-label="Decrease guests"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <input
+                  type="number"
+                  min={canOverrideGuests ? 1 : 150}
+                  value={foodStats.safeGuests}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (!Number.isFinite(v)) return;
+                    if (canOverrideGuests) updateGuestCount(Math.max(1, v));
+                    else if (v >= 150) updateGuestCount(v);
+                  }}
+                  onBlur={(e) => {
+                    const v = Number(e.target.value);
+                    updateGuestCount(v);
+                  }}
+                  className="w-16 h-9 rounded-lg border border-[#C89B3C] text-center font-bold text-[15px] text-[#0D254C]"
+                />
+                <button
+                  type="button"
+                  onClick={() => updateGuestCount(foodStats.safeGuests + 25)}
+                  className="w-9 h-9 rounded-lg bg-[#FBF1E4] border border-[#C89B3C] text-[#8B1E2D] flex items-center justify-center font-bold"
+                  aria-label="Increase guests"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setGuestCount((g) => Math.max(150, g - 25))}
-                className="w-9 h-9 rounded-lg bg-[#FBF1E4] border border-[#C89B3C] text-[#8B1E2D] flex items-center justify-center font-bold"
-                aria-label="Decrease guests"
-              >
-                <Minus className="w-4 h-4" />
-              </button>
+
+            {canOverrideGuests && onOverrideReasonChange && (
               <input
-                type="number"
-                min={150}
-                value={guestCount}
-                onChange={(e) => setGuestCount(Math.max(150, Number(e.target.value) || 150))}
-                className="w-16 h-9 rounded-lg border border-[#C89B3C] text-center font-bold text-[15px] text-[#0D254C]"
+                type="text"
+                value={overrideReason}
+                onChange={(e) => onOverrideReasonChange(e.target.value)}
+                placeholder="ওভাররাইডের কারণ (ঐচ্ছিক — যেমন: ঘরোয়া ছোট অনুষ্ঠান)"
+                className="w-full h-[36px] px-3 rounded-lg border border-[#1F8E4D]/40 bg-[#EEF8F2]/50 text-[12.5px] text-[#0D254C] focus:outline-none focus:border-[#1F8E4D]"
               />
-              <button
-                type="button"
-                onClick={() => setGuestCount((g) => g + 25)}
-                className="w-9 h-9 rounded-lg bg-[#FBF1E4] border border-[#C89B3C] text-[#8B1E2D] flex items-center justify-center font-bold"
-                aria-label="Increase guests"
-              >
-                <Plus className="w-4 h-4" />
-              </button>
+            )}
+
+            {/* Explicit BOTH Per-Plate and Multiplied Grand Food Total */}
+            <div className="rounded-xl bg-[#FFF5E8] border border-[#C89B3C]/70 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+              <span className="font-bold text-[#0D254C]">
+                প্রতি প্লেট মোট: <strong className="text-[#640E1A]">{formatINR(foodStats.perPlateTotal, lang)}</strong>
+              </span>
+              <span className="font-bold text-[#0D254C]">
+                মোট খাওয়াদাওয়া ({toLocalDigits(foodStats.safeGuests, lang)} প্লেট):{' '}
+                <strong className="text-[#640E1A]">{formatINR(foodStats.grandTotal, lang)}</strong>
+              </span>
             </div>
           </div>
 
@@ -1246,10 +1394,17 @@ export function MenuCardView({
               <div className="divide-y divide-dotted divide-[#DFCBB3]">
                 {rows.map((item) => {
                   const isAutoFree = Boolean(item.is_auto_included);
+                  const isCake = isCakeItem(item);
+                  const itemKey = isCake ? item.id : item.code;
+                  const shortlistEntry = shortlist.find((s) => s.code === itemKey);
+                  const isEggless = Boolean(shortlistEntry?.cakeEggless);
+                  const cakeMessage = shortlistEntry?.cakeMessage || '';
+                  const effectiveUnitPrice = isCake && isEggless ? item.price + 50 : item.price;
+
                   const isFoodSelected =
                     isFoodDept &&
                     (isAutoFree || selectedDishIds.has(item.id) || shortlistQtyMap.has(item.code));
-                  const qty = !isFoodDept ? shortlistQtyMap.get(item.code) || 0 : 0;
+                  const qty = !isFoodDept ? shortlistQtyMap.get(itemKey) || 0 : 0;
                   const isExpanded = expandedItemId === item.id;
                   const embedUrl = item.video_url ? normalizeYouTubeEmbedUrl(item.video_url) : '';
                   const imgUrl = item.image_url ? normalizeDriveImageUrl(item.image_url) : '';
@@ -1364,10 +1519,10 @@ export function MenuCardView({
                         <div className="shrink-0 flex flex-col items-end gap-2 text-right">
                           <div>
                             <p className="text-[16px] sm:text-[17px] font-bold text-[#8B1E2D] leading-tight">
-                              {formatINR(item.price, lang)}
+                              {formatINR(effectiveUnitPrice, lang)}
                             </p>
                             <p className="text-[11.5px] font-medium text-[#6E5D57]">
-                              {formatUnitLabel(item.unit, lang)}
+                              {isCake ? (item.meta_bn || 'কেক') : formatUnitLabel(item.unit, lang)}
                             </p>
                           </div>
 
@@ -1444,12 +1599,59 @@ export function MenuCardView({
                                 </button>
                               </div>
                               <span className="text-[11.5px] font-bold text-[#176E3B]">
-                                = {formatINR(item.price * qty, lang)}
+                                = {formatINR(effectiveUnitPrice * qty, lang)}
                               </span>
                             </div>
                           )}
                         </div>
                       </div>
+
+                      {/* Cake Customization: Egg / Eggless (+₹50) + Optional Name/Message */}
+                      {isCake && onUpdateCakeOption && (
+                        <div className="mt-2.5 pt-2.5 border-t border-dotted border-[#E5C99E] flex flex-col sm:flex-row sm:items-center gap-2">
+                          <div className="inline-flex rounded-xl border border-[#E5C99E] bg-[#FFF9F2] p-0.5 shrink-0 self-start">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onUpdateCakeOption(item, { cakeEggless: false, cakeMessage })
+                              }
+                              className={`px-2.5 py-1 rounded-lg text-[11.5px] font-bold transition-colors ${
+                                !isEggless
+                                  ? 'bg-[#640E1A] text-white'
+                                  : 'text-[#0D254C]'
+                              }`}
+                            >
+                              এগ (সাধারণ)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onUpdateCakeOption(item, { cakeEggless: true, cakeMessage })
+                              }
+                              className={`px-2.5 py-1 rounded-lg text-[11.5px] font-bold transition-colors ${
+                                isEggless
+                                  ? 'bg-[#1F8E4D] text-white'
+                                  : 'text-[#0D254C]'
+                              }`}
+                            >
+                              এগলেস (+₹৫০)
+                            </button>
+                          </div>
+                          <input
+                            type="text"
+                            maxLength={40}
+                            value={cakeMessage}
+                            onChange={(e) =>
+                              onUpdateCakeOption(item, {
+                                cakeEggless: isEggless,
+                                cakeMessage: e.target.value,
+                              })
+                            }
+                            placeholder="কেকের ওপর নাম/বার্তা (ঐচ্ছিক)"
+                            className="flex-1 h-[34px] px-2.5 rounded-lg border border-[#E5C99E] bg-[#FFFDF9] text-[12.5px] text-[#0D254C] focus:outline-none focus:border-[#640E1A]"
+                          />
+                        </div>
+                      )}
 
                       {/* Expandable Details & Media (Drive Image / Unlisted YouTube) */}
                       {isExpanded && hasDetails && (
@@ -1534,12 +1736,13 @@ export function MenuCardView({
                   : 'Non-Veg'}
               </p>
               <p className="text-[15px] sm:text-[17px] font-bold leading-tight">
-                {lang === 'bn' ? 'প্রতি প্লেট:' : 'Per Plate:'}{' '}
+                {lang === 'bn' ? 'প্রতি প্লেট মোট:' : 'Per Plate Total:'}{' '}
                 {formatINR(foodStats.perPlateTotal, lang)}
               </p>
-              <p className="text-[12.5px] text-[#FFF9F2]/90">
-                {toLocalDigits(foodStats.safeGuests, lang)}{' '}
-                {lang === 'bn' ? 'জন =' : 'guests ='}{' '}
+              <p className="text-[12.5px] text-[#FFF9F2]/95">
+                {lang === 'bn'
+                  ? `মোট খাওয়াদাওয়া (${toLocalDigits(foodStats.safeGuests, lang)} প্লেট):`
+                  : `${toLocalDigits(foodStats.safeGuests, lang)} guests =`}{' '}
                 <strong>{formatINR(foodStats.grandTotal, lang)}</strong>
               </p>
               {selectedDayMealStats.count > 0 && (

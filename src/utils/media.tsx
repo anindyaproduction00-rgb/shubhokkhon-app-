@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Briefcase,
   Building2,
+  Cake,
   Camera,
   Crown,
   Gift,
@@ -155,6 +156,8 @@ export function DepartmentIcon({
       return <Gift className={className} strokeWidth={1.8} />;
     case 'music':
       return <Music className={className} strokeWidth={1.8} />;
+    case 'cake':
+      return <Cake className={className} strokeWidth={1.8} />;
     case 'briefcase':
     default:
       return <Briefcase className={className} strokeWidth={1.8} />;
@@ -172,6 +175,7 @@ export function mapDepartmentToCategory(deptId: string): CategoryKey {
       return 'Beauty_Memory';
     case 'rituals':
       return 'Rituals';
+    case 'cake_balloon':
     case 'others':
     default:
       return 'Others';

@@ -13,6 +13,11 @@ export const APPS_SCRIPT_URL = import.meta.env.VITE_APPS_SCRIPT_URL || '';
 export const POLICY_VERSION = 'SHK-FAIR-POLICY-v2.0';
 
 /**
+ * Flat booking fee (non-adjustable ceiling — customer never pays more than ₹501 at booking).
+ */
+export const BOOKING_FEE = 501;
+
+/**
  * Local-preview staff fixtures — strictly bypassed whenever APPS_SCRIPT_URL is configured.
  * In production, all authentication executes server-side inside Apps Script.
  */
@@ -88,7 +93,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   UPI_ID: 'shubhokkhon@upi',
   UPI_Payee_Name: 'Shubhokkhon Kolkata',
   UPI_QR_Image_URL: '',
-  Pencil_Fee: 10000,
+  Pencil_Fee: BOOKING_FEE,
   Min_Advance_Days: 10,
   Visit_SLA_Hours: 48,
   Review_Window_Hours: 48,
@@ -114,6 +119,6 @@ export const STORAGE_KEYS = {
   PAYMENTS: 'shubhokkhon_payments_v2',
   CUSTOMER_SESSION: 'shubhokkhon_customer_session_v2',
   STAFF_SESSION: 'shubhokkhon_staff_session_v2',
-  RATE_CARD_CATALOG: 'shubhokkhon_catalog_v6',
+  RATE_CARD_CATALOG: 'shubhokkhon_catalog_v7',
   SAVED_SELECTION_ORDERS: 'shubhokkhon_saved_selection_orders_v1',
 } as const;

@@ -1,17 +1,25 @@
 import {
   APPS_SCRIPT_URL,
+  BOOKING_FEE,
   DEFAULT_SETTINGS,
   DEMO_STAFF_ACCOUNTS,
   POLICY_VERSION,
   STORAGE_KEYS,
 } from '../config';
 import {
+  BALLOON_DECOR_ITEMS,
+  CAKE_ITEMS,
   DEFAULT_FISH_MATRIX,
   DEFAULT_INCLUSIONS,
+  SHRADDHA_DECOR_ITEMS,
+  SHRADDHA_FOOD_ITEMS,
   buildDefaultDynamicCatalog,
   convertDynamicFoodToMenuItems,
+  isCakeItem,
   isDayMealCode,
   isDayMealItem,
+  isShraddhaDecorItem,
+  isShraddhaFoodItem,
 } from '../data/demoCatalog';
 import {
   DEMO_CATALOG,
@@ -170,6 +178,7 @@ const STALE_CATALOG_CACHE_KEYS = [
   'shubhokkhon_catalog_v3',
   'shubhokkhon_catalog_v4',
   'shubhokkhon_catalog_v5',
+  'shubhokkhon_catalog_v6',
   'shubhokkhon_shortlist_v2',
 ];
 
@@ -339,9 +348,12 @@ export function loadDynamicCatalog(): DynamicCatalogState {
         Array.isArray(parsed.headings) &&
         Array.isArray(parsed.items) &&
         !hasStaleOldFoodData(parsed.items) &&
+        parsed.departments.some((d) => d.id === 'cake_balloon') &&
+        parsed.items.some((i) => i.code === 'SR-01') &&
         !parsed.departments.some(
           (d) =>
             d.title_bn.includes('ডেকোরেশন ও জায়গা') ||
+            d.subtitle_bn.includes('জায়গায়') ||
             (d.id === 'food' &&
               (d.subtitle_bn.includes('হোটেল-স্টাইল মেনু') ||
                 d.subtitle_bn.includes('মেনু, নিরামিষ/আমিষ')))
@@ -405,6 +417,15 @@ function slugifySectionId(deptId: string, sectionTitle: string): string {
 function normalizeDeptIdFromSheet(rawDept: unknown): string {
   const d = String(rawDept || '').trim().toLowerCase();
   if (!d) return 'food';
+  if (
+    d === 'cake_balloon' ||
+    d.includes('cake') ||
+    d.includes('balloon') ||
+    d.includes('কেক') ||
+    d.includes('বেলুন')
+  ) {
+    return 'cake_balloon';
+  }
   if (d === 'food' || d.includes('food') || d.includes('cater') || d.includes('খাওয়া')) return 'food';
   if (d === 'decor' || d.includes('decor') || d.includes('venue') || d.includes('ডেকোর')) return 'decor';
   if (d === 'makeup' || d.includes('makeup') || d.includes('মেকআপ') || d.includes('beauty')) return 'makeup';
@@ -487,10 +508,11 @@ export function mergeLiveCatalogIntoDynamic(
     existingHeadingByTitle.set(`${h.department_id}::${h.title_en.trim().toLowerCase()}`, h);
   }
 
-  const baseItemById = new Map<string, RateCardItem>();
+  // Key by `${deptId}::${codeOrId}` so cake_balloon `CK-01` NEVER collides with food Chicken `CK-01`!
+  const baseItemByDeptKey = new Map<string, RateCardItem>();
   for (const bi of base.items) {
-    baseItemById.set(bi.id, bi);
-    baseItemById.set(bi.code, bi);
+    baseItemByDeptKey.set(`${bi.department_id}::${bi.id}`, bi);
+    baseItemByDeptKey.set(`${bi.department_id}::${bi.code}`, bi);
   }
 
   let sortCounter = 1;
@@ -499,37 +521,61 @@ export function mergeLiveCatalogIntoDynamic(
     const nameBn = String(row.Item_Name_BN ?? row.title_bn ?? row.name_bn ?? row.name ?? '').trim();
     if (!itemId && !nameBn) continue;
 
-    const existing = itemId ? baseItemById.get(itemId) : undefined;
-    const deptId = normalizeDeptIdFromSheet(row.Department ?? row.department_id ?? existing?.department_id ?? 'food');
+    const rawDept = row.Department ?? row.department_id;
+    let deptId = normalizeDeptIdFromSheet(rawDept ?? 'food');
+    if (/^SD-\d+/i.test(itemId)) deptId = 'decor';
+    if (/^BL-\d+/i.test(itemId)) deptId = 'cake_balloon';
+    if (/^SR-\d+/i.test(itemId)) deptId = 'food';
+
+    const existing = itemId ? baseItemByDeptKey.get(`${deptId}::${itemId}`) : undefined;
     replacedDepts.add(deptId);
 
     const sectionBn = String(row.Section_BN ?? row.section ?? row.Section ?? '').trim();
-    const resolvedId = itemId || existing?.id || `${deptId.toUpperCase()}-${sortCounter}`;
+    const resolvedCode = itemId || existing?.code || `${deptId.toUpperCase()}-${sortCounter}`;
+    const resolvedId =
+      deptId === 'cake_balloon' && /^CK-\d+/i.test(resolvedCode)
+        ? `CAKE-${resolvedCode.replace(/^CK-/i, '')}`
+        : resolvedCode;
     const isDayMeal =
-      isDayMealCode(resolvedId) ||
+      isDayMealCode(resolvedCode) ||
       Boolean(existing?.is_day_meal) ||
       sectionBn.startsWith('সকালের জলখাবার') ||
       sectionBn.startsWith('দুপুরের নিরামিষ খাবার') ||
       sectionBn.startsWith('দুপুরের আমিষ খাবার');
 
     const dayMealHeadingId = isDayMeal
-      ? resolvedId.toUpperCase().startsWith('BF-') || sectionBn.startsWith('সকালের জলখাবার')
+      ? resolvedCode.toUpperCase().startsWith('BF-') || sectionBn.startsWith('সকালের জলখাবার')
         ? 'food-day_breakfast'
-        : resolvedId.toUpperCase().startsWith('NL-') || sectionBn.startsWith('দুপুরের আমিষ খাবার')
+        : resolvedCode.toUpperCase().startsWith('NL-') || sectionBn.startsWith('দুপুরের আমিষ খাবার')
         ? 'food-day_nonveg_lunch'
         : 'food-day_veg_lunch'
       : '';
 
+    const specialHeadingId =
+      deptId === 'food' && /^SR-\d+/i.test(resolvedCode)
+        ? 'food-shraddha_veg'
+        : deptId === 'decor' && /^SD-\d+/i.test(resolvedCode)
+        ? 'decor-shraddha_white'
+        : deptId === 'cake_balloon' && /^BL-\d+/i.test(resolvedCode)
+        ? 'cake_balloon-balloon_decor'
+        : deptId === 'cake_balloon' && /^CK-\d+/i.test(resolvedCode)
+        ? 'cake_balloon-cakes'
+        : '';
+
     const isReadyMadePlate =
       !isDayMeal &&
       deptId === 'food' &&
+      !specialHeadingId &&
       (sectionBn.startsWith('রেডিমেড প্লেট') ||
         Boolean(existing?.is_ready_made_plate) ||
-        /^(PV|NV)-0\d$/i.test(resolvedId));
+        /^(PV|NV)-0\d$/i.test(resolvedCode));
 
     const matchedHeading =
       (dayMealHeadingId
         ? base.headings.find((h) => h.id === dayMealHeadingId)
+        : undefined) ||
+      (specialHeadingId
+        ? base.headings.find((h) => h.id === specialHeadingId)
         : undefined) ||
       (isReadyMadePlate
         ? base.headings.find((h) => h.id === 'food-ready_made_plates')
@@ -539,6 +585,8 @@ export function mergeLiveCatalogIntoDynamic(
 
     const headingId = dayMealHeadingId
       ? dayMealHeadingId
+      : specialHeadingId
+      ? specialHeadingId
       : isReadyMadePlate
       ? 'food-ready_made_plates'
       : matchedHeading
@@ -557,7 +605,9 @@ export function mergeLiveCatalogIntoDynamic(
           veg_rule:
             headingId === 'food-day_nonveg_lunch'
               ? 'nonveg_only'
-              : headingId === 'food-day_breakfast' || headingId === 'food-day_veg_lunch'
+              : headingId === 'food-day_breakfast' ||
+                headingId === 'food-day_veg_lunch' ||
+                headingId === 'food-shraddha_veg'
               ? 'veg_only'
               : 'both',
           is_active: true,
@@ -608,8 +658,8 @@ export function mergeLiveCatalogIntoDynamic(
       id: resolvedId,
       department_id: isDayMeal ? 'food' : deptId,
       heading_id: headingId,
-      code: resolvedId,
-      title_bn: nameBn || existing?.title_bn || resolvedId,
+      code: resolvedCode,
+      title_bn: nameBn || existing?.title_bn || resolvedCode,
       title_hi: String(row.Item_Name_HI ?? row.title_hi ?? existing?.title_hi ?? nameBn),
       title_en: String(row.Item_Name_EN ?? row.title_en ?? existing?.title_en ?? nameBn),
       desc_bn: finalDescBn,
@@ -646,8 +696,13 @@ export function mergeLiveCatalogIntoDynamic(
   }
 
   // Keep ALL items and headings belonging to departments NOT returned by the sheet!
-  // Also preserve the 12 day meal packages if live food rows don't include any BF-/VL-/NL- items yet.
+  // Also preserve day meals, Shraddha veg/decor, balloons & cakes if live sheet hasn't added them yet.
   const hasLiveDayMeals = liveItems.some((i) => isDayMealItem(i));
+  const hasLiveShraddhaFood = liveItems.some((i) => isShraddhaFoodItem(i));
+  const hasLiveShraddhaDecor = liveItems.some((i) => isShraddhaDecorItem(i));
+  const hasLiveBalloons = liveItems.some((i) => i.heading_id === 'cake_balloon-balloon_decor');
+  const hasLiveCakes = liveItems.some((i) => isCakeItem(i));
+
   const preservedHeadings = base.headings.filter((h) => {
     if (!replacedDepts.has(h.department_id)) return true;
     if (
@@ -658,15 +713,30 @@ export function mergeLiveCatalogIntoDynamic(
     ) {
       return true;
     }
+    if (!hasLiveShraddhaFood && h.id === 'food-shraddha_veg') return true;
+    if (!hasLiveShraddhaDecor && h.id === 'decor-shraddha_white') return true;
+    if (!hasLiveBalloons && h.id === 'cake_balloon-balloon_decor') return true;
+    if (!hasLiveCakes && h.id === 'cake_balloon-cakes') return true;
     return false;
   });
   const preservedItems = base.items.filter((i) => {
     if (!replacedDepts.has(i.department_id)) return true;
     if (!hasLiveDayMeals && isDayMealItem(i)) return true;
+    if (!hasLiveShraddhaFood && isShraddhaFoodItem(i)) return true;
+    if (!hasLiveShraddhaDecor && isShraddhaDecorItem(i)) return true;
+    if (!hasLiveBalloons && i.heading_id === 'cake_balloon-balloon_decor') return true;
+    if (!hasLiveCakes && isCakeItem(i)) return true;
     return false;
   });
   const mergedHeadings = [...Array.from(headingLookup.values()), ...preservedHeadings];
-  const mergedItems = [...liveItems, ...preservedItems];
+  const mergedItems = [
+    ...liveItems,
+    ...preservedItems,
+    ...(!hasLiveShraddhaFood && !preservedItems.some((i) => isShraddhaFoodItem(i)) ? SHRADDHA_FOOD_ITEMS : []),
+    ...(!hasLiveShraddhaDecor && !preservedItems.some((i) => isShraddhaDecorItem(i)) ? SHRADDHA_DECOR_ITEMS : []),
+    ...(!hasLiveBalloons && !preservedItems.some((i) => i.heading_id === 'cake_balloon-balloon_decor') ? BALLOON_DECOR_ITEMS : []),
+    ...(!hasLiveCakes && !preservedItems.some((i) => isCakeItem(i)) ? CAKE_ITEMS : []),
+  ];
 
   return {
     departments: base.departments,
@@ -723,48 +793,65 @@ export function listSavedSelectionOrders(): SavedSelectionOrder[] {
 export async function saveSelectionOrder(
   payload: SelectionOrderPayload
 ): Promise<SelectionOrderResponse> {
-  const safeGuests = Math.max(150, Math.round(payload.guestCount || 150));
+  const minGuests = payload.guestOverride ? 1 : 150;
+  const safeGuests = Math.max(minGuests, Math.round(payload.guestCount || 150));
   const isDayMealOrderItem = (it: { department: string; itemId: string }) =>
     it.department === 'day_meals' || isDayMealCode(it.itemId);
 
-  const foodItems = payload.items.filter(
+  // Normalize every line item explicitly so Apps Script receives unitPrice (per plate/unit), qty, and exact lineTotal = unitPrice * qty (NO double multiplication).
+  const normalizedItems = payload.items.map((it) => {
+    const unitPrice = Math.max(0, Math.round(it.unitPrice || 0));
+    const isCustomFood = !isDayMealOrderItem(it) && (it.department === 'food' || it.unit === 'per_plate');
+    const qty = isCustomFood ? safeGuests : Math.max(1, Math.round(it.qty || 1));
+    return {
+      ...it,
+      unitPrice,
+      qty,
+      lineTotal: unitPrice * qty,
+    };
+  });
+
+  const foodItems = normalizedItems.filter(
     (it) => !isDayMealOrderItem(it) && (it.department === 'food' || it.unit === 'per_plate')
   );
-  const otherItems = payload.items.filter(
+  const otherItems = normalizedItems.filter(
     (it) => isDayMealOrderItem(it) || (it.department !== 'food' && it.unit !== 'per_plate')
   );
 
-  const perPlateTotal = foodItems.reduce(
-    (sum, it) => sum + Math.max(0, Math.round(it.unitPrice || 0)),
-    0
-  );
+  const perPlateTotal = foodItems.reduce((sum, it) => sum + it.unitPrice, 0);
   const foodTotal = foodItems.length > 0 ? perPlateTotal * safeGuests : 0;
-  const otherDeptsTotal = otherItems.reduce(
-    (sum, it) =>
-      sum + Math.max(0, Math.round(it.unitPrice || 0)) * Math.max(1, Math.round(it.qty || 1)),
-    0
-  );
+  const otherDeptsTotal = otherItems.reduce((sum, it) => sum + it.lineTotal, 0);
   const subtotal = foodTotal + otherDeptsTotal;
   const discount = Math.max(0, Math.round(payload.discountAmount || 0));
   const grandTotal = Math.max(0, subtotal - discount);
-  const paymentSplit = calculatePaymentBreakdown(
+  const paymentSplit = calculatePaymentBreakdown(grandTotal, BOOKING_FEE, discount, subtotal);
+
+  const enrichedPayload: SelectionOrderPayload = {
+    ...payload,
+    guestCount: safeGuests,
+    pencilFee: BOOKING_FEE,
+    discountAmount: discount,
+    perPlateTotal,
+    foodTotal,
+    otherDeptsTotal,
     grandTotal,
-    payload.pencilFee || 0,
-    discount,
-    subtotal
-  );
+    pay: {
+      pencilFee: BOOKING_FEE,
+      dueAtVisit: paymentSplit.dueAtVisit,
+      finalTotal: grandTotal,
+    },
+    items: normalizedItems,
+  };
 
   if (isLiveBackendConfigured()) {
     try {
       const res = await postAppsScript<SelectionOrderResponse>({
         action: 'save_selection_order',
-        ...payload,
-        guestCount: safeGuests,
+        ...enrichedPayload,
       });
       if (res && res.ok) {
         const localRecord: SavedSelectionOrder = {
-          ...payload,
-          guestCount: safeGuests,
+          ...enrichedPayload,
           bookingId: res.bookingId || `SHK-${Date.now().toString().slice(-4)}`,
           savedAtIST: res.savedAtIST || getNowISTTimestamp(),
           perPlateTotal: res.perPlateTotal ?? perPlateTotal,
@@ -796,8 +883,7 @@ export async function saveSelectionOrder(
   const bookingId = `SHK-${nextNum}`;
   const savedAtIST = getNowISTTimestamp();
   const record: SavedSelectionOrder = {
-    ...payload,
-    guestCount: safeGuests,
+    ...enrichedPayload,
     bookingId,
     savedAtIST,
     perPlateTotal,
